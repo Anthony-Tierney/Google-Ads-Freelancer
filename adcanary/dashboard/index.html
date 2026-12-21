@@ -3499,6 +3499,14 @@ const fmtCurrency0 = n => new Intl.NumberFormat(LOCALE, { style:"currency", curr
 const fmtCurrencyFull = n => new Intl.NumberFormat(LOCALE, { style:"currency", currency:CURRENCY, minimumFractionDigits:2, maximumFractionDigits:2 }).format(n || 0);
 // Short amounts: £10.4k, £211.9k, £1.2m. Under £1,000 uses `under` (default: whole pounds).
 const CURRENCY_SYMBOL = (new Intl.NumberFormat(LOCALE, { style:"currency", currency:CURRENCY }).formatToParts(0).find(p => p.type === "currency") || {}).value || "";
+// Short counts: 40.6k, 2.3m (under 1,000 unchanged).
+function fmtCountShort(n) {
+  const v = n || 0, a = Math.abs(v), sign = v < 0 ? "-" : "";
+  const one = x => { const t = x.toFixed(1); return t.endsWith(".0") ? t.slice(0, -2) : t; };
+  if (a >= 999950) return sign + one(a / 1e6) + "m";
+  if (a >= 1000) return sign + one(a / 1000) + "k";
+  return fmtInt(v);
+}
 function fmtCurrencyShort(n, under) {
   const v = n || 0, a = Math.abs(v), sign = v < 0 ? "-" : "";
   const one = x => { const t = x.toFixed(1); return t.endsWith(".0") ? t.slice(0, -2) : t; };
@@ -4830,16 +4838,18 @@ const REP_METRICS = [
   { key: "avgcpc", label: "Avg. CPC", sub: "", fmt: fmtCurrency, money: true, val: b => b.clicks ? b.cost / b.clicks : 0 },
   { key: "cost", label: "Cost", sub: "Ad Spend", fmt: fmtCurrency0, money: true, val: b => b.cost },
   { key: "ctr", label: "CTR", sub: "Click-Through Rate", fmt: fmtPct, val: b => b.impressions ? b.clicks / b.impressions : 0 },
-  { key: "impressions", label: "Impressions", sub: "", fmt: fmtInt, val: b => b.impressions },
+  { key: "impressions", label: "Impressions", sub: "", fmt: fmtInt, compact: true, val: b => b.impressions },
   { key: "conversions", label: "Conversions", sub: "", fmt: fmtInt, val: b => b.conversions },
   { key: "cpa", label: "Cost / Conv.", sub: "CPA", fmt: fmtCurrency0, money: true, val: b => b.conversions ? b.cost / b.conversions : 0 },
   { key: "convrate", label: "Conv. Rate", sub: "", fmt: fmtPct, val: b => b.clicks ? b.conversions / b.clicks : 0 },
   { key: "impshare", label: "Search Imp. Share", sub: "", fmt: fmtPct, val: b => b.shareWeight ? b.impShareW / b.shareWeight : null },
   { key: "clickshare", label: "Click Share", sub: "", fmt: fmtPct, val: b => b.shareWeight ? b.clickShareW / b.shareWeight : null },
 ];
-// Money metrics show short (£10.4k) on the cards and graph; hovering shows the full amount (£10,389.47).
-const repShow = (m, v) => m.money ? fmtCurrencyShort(v, m.fmt) : m.fmt(v);
-const repFullTitle = (m, v) => m.money && v != null ? ' title="' + fmtCurrencyFull(v) + '"' : "";
+// Money metrics and impressions show short (£10.4k, 40.6k) on the cards and graph; hovering shows
+// the full figure (£10,389.47, 40,567).
+const repShow = (m, v) => m.money ? fmtCurrencyShort(v, m.fmt) : m.compact ? fmtCountShort(v) : m.fmt(v);
+const repFull = (m, v) => v == null ? "" : m.money ? fmtCurrencyFull(v) : m.compact && Math.abs(v) >= 1000 ? fmtInt(v) : "";
+const repFullTitle = (m, v) => repFull(m, v) ? ' title="' + repFull(m, v) + '"' : "";
 const REP_BUCKET_KEYS = ["clicks", "impressions", "cost", "conversions", "impShareW", "clickShareW", "shareWeight"];
 let repSeries = [];
 let repPrevSeries = null; // comparison period's daily series (only while Compare is on)
@@ -5263,7 +5273,7 @@ function renderRepChartSvg(bars, metric, metric2) {
         if (v == null) return null;
         const pt = sr.y(v || 0), isBar = sr.type === "bars";
         const mm = sr === series[0] ? metric : metric2;
-        return { sr, text: repShow(mm, v), full: mm.money ? fmtCurrencyFull(v) : "", x: isBar ? barCx(sr.n, i) : cx(i), pt, isBar, barH: isBar ? base - pt : 0, base: pt - (isBar ? 6 : 8) };
+        return { sr, text: repShow(mm, v), full: repFull(mm, v), x: isBar ? barCx(sr.n, i) : cx(i), pt, isBar, barH: isBar ? base - pt : 0, base: pt - (isBar ? 6 : 8) };
       });
       const [A, B] = L;
       // Which bar (if any) is under a label position?
