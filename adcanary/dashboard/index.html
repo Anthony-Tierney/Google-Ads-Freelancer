@@ -699,7 +699,54 @@
   .day-btn.other-month { color: var(--faint); }
   .day-btn:disabled { color: var(--faint); cursor: default; }
 
-  .calendar-buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; border-top: 1px solid var(--line-soft); padding-top: 16px; }
+  .calendar-buttons { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 20px; border-top: 1px solid var(--line-soft); padding-top: 16px; }
+  /* Range date picker (custom date window) */
+  .cal2 { width: 640px; max-width: calc(100vw - 32px); }
+  .cal-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .cal-top h3 { margin: 0 !important; }
+  .cal-today { font: inherit; font-size: 12.5px; font-weight: 560; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; cursor: pointer; }
+  .cal-today:hover { background: var(--accent-soft); }
+  .cal-fields { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 6px; }
+  .cal-field { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+  .cal-field input { font: inherit; font-size: 13.5px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+  .cal-field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .cal-field input.bad { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,.15); }
+  .cal-field input.active-end { border-color: var(--accent); }
+  .cal-dash { padding-bottom: 9px; color: var(--faint); }
+  .cal-err { color: #dc2626; font-size: 12.5px; margin: 2px 0 4px; }
+  .cal-body { margin-top: 12px; min-height: 292px; }
+  .cal-months { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .cal-mhead { display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; margin-bottom: 6px; }
+  .cal-nav { font: inherit; font-size: 18px; line-height: 1; width: 32px; height: 32px; border: 0; background: none; color: var(--accent); border-radius: 7px; cursor: pointer; }
+  .cal-nav:hover:not(:disabled) { background: var(--accent-soft); }
+  .cal-nav:disabled { color: var(--faint); opacity: .4; cursor: default; }
+  .cal-title { font: inherit; font-weight: 600; font-size: 14px; color: var(--ink); background: none; border: 0; border-radius: 7px; padding: 6px 8px; cursor: pointer; justify-self: center; display: inline-flex; align-items: center; gap: 4px; }
+  .cal-title:hover { background: var(--accent-soft); color: var(--accent); }
+  .cal-title .chev { font-size: 10px; color: var(--faint); }
+  .cal2 .calendar-grid { gap: 0; row-gap: 2px; }
+  .cal2 .day-btn { aspect-ratio: auto; height: 34px; border: 0; border-radius: 0; background: none; position: relative; font-variant-numeric: tabular-nums; }
+  .cal2 .day-btn.blank { visibility: hidden; }
+  .cal2 .day-btn:not(:disabled):hover { background: var(--accent-soft); border-radius: 7px; }
+  .cal2 .day-btn.in-range, .cal2 .day-btn.in-range:hover { background: var(--accent-soft); border-radius: 0; color: var(--ink); }
+  .cal2 .day-btn.preview { background: var(--accent-soft); opacity: .85; }
+  .cal2 .day-btn.r-start, .cal2 .day-btn.r-end { background: var(--accent) !important; color: #fff !important; font-weight: 600; }
+  .cal2 .day-btn.r-start { border-radius: 7px 0 0 7px !important; }
+  .cal2 .day-btn.r-end { border-radius: 0 7px 7px 0 !important; }
+  .cal2 .day-btn.r-start.r-end { border-radius: 7px !important; }
+  .cal2 .day-btn.today::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+  .cal2 .day-btn.r-start.today::after, .cal2 .day-btn.r-end.today::after { background: #fff; }
+  .cal2 .day-btn:disabled { color: var(--faint); opacity: .45; cursor: default; }
+  .cal2 .day-btn:focus { outline: none; }
+  .cal2 .day-btn:focus-visible, .cal-pick:focus-visible, .cal-title:focus-visible, .cal-nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 7px; z-index: 1; }
+  .cal-pickgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .cal-pick { font: inherit; font-size: 13.5px; height: 52px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 9px; cursor: pointer; }
+  .cal-pick:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .cal-pick.current { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .cal-pick.has-range { background: var(--accent-soft); }
+  .cal-pick:disabled { opacity: .4; cursor: default; }
+  .cal-single-head { display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; max-width: 320px; margin: 0 auto; }
+  .cal-hint { margin-right: auto; font-size: 12.5px; color: var(--muted); }
+  .cal-nav-narrow { display: none; }
   .calendar-buttons button { font: inherit; padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--ink); }
   .calendar-buttons button.apply { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 560; }
 
@@ -853,6 +900,10 @@
     main { padding: 14px; }
     select { min-width: 0; width: 100%; }
     .calendar-inputs { grid-template-columns: 1fr; }
+    .cal-months { grid-template-columns: 1fr; }
+    .cal-months .cal-month + .cal-month { display: none; }
+    .cal-nav-narrow { display: block; }
+    .cal-pickgrid { grid-template-columns: repeat(3, 1fr); }
   }
   .geo-map { width: 100%; height: 540px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
   .geo-layout { display: flex; gap: 16px; align-items: flex-start; padding: 14px; }
@@ -2609,6 +2660,17 @@
                   <span class="count" id="geoFilterCount" hidden>0</span>
                 </button>
                 <div class="pop filters-menu" id="geoFiltersMenu" hidden>
+                  <div class="filter-group-header" onclick="toggleFilterGroup('geo-group-loc', event)">
+                    <span class="toggle">−</span>Targeted Location
+                  </div>
+                  <div class="filter-group-items" id="geo-group-loc">
+                    <div class="filter-section cnf">
+                      <select id="geofLocOp" class="cnf-op"></select>
+                      <label class="cnf-sublabel">Any of the following values</label>
+                      <textarea id="geofLoc" class="cnf-value" autocomplete="off" placeholder="Value" rows="3"></textarea>
+                      <div class="cnf-hint">Enter one value per line</div>
+                    </div>
+                  </div>
                   <div class="filter-group-header" onclick="toggleFilterGroup('geo-group-name', event)">
                     <span class="toggle">−</span>Campaign Name
                   </div>
@@ -2723,6 +2785,17 @@
                   <span class="count" id="locFilterCount" hidden>0</span>
                 </button>
                 <div class="pop filters-menu" id="locFiltersMenu" hidden>
+                  <div class="filter-group-header" onclick="toggleFilterGroup('loc-group-loc', event)">
+                    <span class="toggle">−</span><span id="locFilterLocTitle">Location</span>
+                  </div>
+                  <div class="filter-group-items" id="loc-group-loc">
+                    <div class="filter-section cnf">
+                      <select id="locfLocOp" class="cnf-op"></select>
+                      <label class="cnf-sublabel">Any of the following values</label>
+                      <textarea id="locfLoc" class="cnf-value" autocomplete="off" placeholder="Value" rows="3"></textarea>
+                      <div class="cnf-hint">Enter one value per line</div>
+                    </div>
+                  </div>
                   <div class="filter-group-header" onclick="toggleFilterGroup('loc-group-metric', event)">
                     <span class="toggle">−</span>Map Bubbles
                   </div>
@@ -3046,32 +3119,25 @@
           <div id="bpChartBody"></div>
         </div>
       </div>
-      <div id="customDateModal" class="calendar-modal">
-        <div class="calendar-content">
-          <h3 id="calendarTitle">Custom date range</h3>
-          <div class="calendar-inputs">
-            <div class="calendar-picker">
-              <label class="picker-label">From</label>
-              <div class="month-nav">
-                <button onclick="prevMonth('from')">&larr;</button>
-                <span class="month-label" id="fromMonthLabel"></span>
-                <button onclick="nextMonth('from')">&rarr;</button>
-              </div>
-              <div class="calendar-grid" id="fromCalendar"></div>
-            </div>
-            <div class="calendar-picker">
-              <label class="picker-label">To</label>
-              <div class="month-nav">
-                <button onclick="prevMonth('to')">&larr;</button>
-                <span class="month-label" id="toMonthLabel"></span>
-                <button onclick="nextMonth('to')">&rarr;</button>
-              </div>
-              <div class="calendar-grid" id="toCalendar"></div>
-            </div>
+      <div id="customDateModal" class="calendar-modal" role="dialog" aria-modal="true" aria-labelledby="calendarTitle">
+        <div class="calendar-content cal2">
+          <div class="cal-top">
+            <h3 id="calendarTitle">Custom date range</h3>
+            <button type="button" class="cal-today" onclick="calGoToday()" title="Show the current month">Today</button>
           </div>
+          <div class="cal-fields">
+            <label class="cal-field"><span class="picker-label">From</span>
+              <input id="calFromInput" type="text" inputmode="numeric" autocomplete="off" placeholder="DD/MM/YYYY" aria-describedby="calFieldErr" /></label>
+            <span class="cal-dash" aria-hidden="true">&ndash;</span>
+            <label class="cal-field"><span class="picker-label">To</span>
+              <input id="calToInput" type="text" inputmode="numeric" autocomplete="off" placeholder="DD/MM/YYYY" aria-describedby="calFieldErr" /></label>
+          </div>
+          <div id="calFieldErr" class="cal-err" role="alert" hidden></div>
+          <div id="calBody" class="cal-body"></div>
           <div class="calendar-buttons">
+            <span class="cal-hint" id="calHint" aria-live="polite"></span>
             <button onclick="cancelCustomDate()">Cancel</button>
-            <button class="apply" onclick="applyCustomDate()">Apply</button>
+            <button class="apply" onclick="calApply()">Apply</button>
           </div>
         </div>
       </div>
@@ -3636,70 +3702,293 @@ function openCompareCustom() {
   document.getElementById("customDateModal").setAttribute("open", "");
 }
 
-function renderCalendar(side) {
-  const date = side === 'from' ? new Date(state.calendarFromDate) : new Date(state.calendarToDate);
-  const year = date.getFullYear(), month = date.getMonth();
-  const firstDay = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0);
-  const prevLastDay = new Date(year, month, 0);
+/* ---------- Custom date range picker ----------
+   One linked range across two side-by-side months: the first click sets the start, the second the
+   end (they swap if needed), with the days in between shaded as you hover. Click a month heading to
+   jump by month, then click the year to jump by year. Dates can also be typed (DD/MM/YYYY, 1-3-23,
+   1 Mar 2023, 2023-03-01 …). Keyboard: arrows move a day/week, PageUp/PageDown a month, Enter
+   selects, Esc closes. Callers keep the old interface: set state.calendarFromDate / calendarToDate,
+   call renderCalendar(), open #customDateModal; applyCustomDate() reads the same two dates. */
+const CAL_MIN = new Date(2000, 0, 1); // Google Ads (AdWords) launched Oct 2000 — nothing earlier exists
+const CAL_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const cal = { start: null, end: null, phase: "start", hover: null, view: null, mode: "days", yearPage: 0, focus: null };
+const calDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+const calToday0 = () => calDay(new Date());
+const calKey = d => formatDateForGAQL(d);
+const calMonthStart = d => new Date(d.getFullYear(), d.getMonth(), 1);
+const calAddMonths = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
+const calSameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+const calFmt = d => d ? String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear() : "";
+const calOutOfBounds = d => d > calToday0() || d < CAL_MIN;
 
-  document.getElementById(side + "MonthLabel").innerHTML = new Date(year, month).toLocaleString(LOCALE, { month: 'long', year: 'numeric' });
+// Typed dates, day first (UK): 1/3/2023, 01-03-23, 1.3.2023, 01032023, 1 Mar 2023, March 1st 2023, 2023-03-01.
+function calParse(str) {
+  const t = String(str || "").trim().toLowerCase().replace(/,/g, " ").replace(/\s+/g, " ");
+  if (!t) return null;
+  const mon = w => { const i = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(w.slice(0, 3)); return i < 0 ? null : i + 1; };
+  const yr = y => y.length === 2 ? 2000 + +y : +y;
+  let d, m, y, x;
+  if ((x = t.match(/^(\d{4})[-\/. ](\d{1,2})[-\/. ](\d{1,2})$/))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+  else if ((x = t.match(/^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{2}|\d{4})$/))) { d = +x[1]; m = +x[2]; y = yr(x[3]); }
+  else if ((x = t.match(/^(\d{2})(\d{2})(\d{4})$/))) { d = +x[1]; m = +x[2]; y = +x[3]; }
+  else if ((x = t.match(/^(\d{1,2})(?:st|nd|rd|th)?[ \-\/.]?([a-z]{3,9})\.?[ \-\/.]?(\d{2}|\d{4})$/))) { d = +x[1]; m = mon(x[2]); y = yr(x[3]); }
+  else if ((x = t.match(/^([a-z]{3,9})\.? ?(\d{1,2})(?:st|nd|rd|th)? (\d{2}|\d{4})$/))) { m = mon(x[1]); d = +x[2]; y = yr(x[3]); }
+  else return null;
+  if (!m || m < 1 || m > 12 || d < 1) return null;
+  const out = new Date(y, m - 1, d);
+  return out.getMonth() === m - 1 && out.getDate() === d ? out : null;
+}
 
-  const grid = document.getElementById(side + "Calendar");
-  grid.innerHTML = '';
+// Called whenever the window opens (see the observer below): start from the caller's dates.
+function calOpen() {
+  let from = calDay(state.calendarFromDate || new Date()), to = calDay(state.calendarToDate || new Date());
+  // Most pages open the window with both dates set to today: show the range currently in use instead.
+  const tgt = state.calendarTarget;
+  if (calKey(from) === calKey(to) && calKey(to) === calKey(calToday0()) && !["compare", "acccompare", "neg"].includes(tgt)) {
+    try { const b = repRangeBounds(); if (b && b.start && b.end) { from = calDay(b.start); to = calDay(b.end); } } catch {}
+  }
+  if (from > to) [from, to] = [to, from];
+  cal.start = from; cal.end = to; cal.phase = "start"; cal.hover = null; cal.mode = "days"; cal.focus = null;
+  calViewFor(to);
+  calSyncState(); calSyncInputs(); calShowErr("");
+  calRender();
+}
+// Two months on screen: put `d`'s month on the right (never past the current month).
+function calViewFor(d, side) {
+  const max = calMonthStart(calToday0());
+  let right = side === "left" ? calAddMonths(calMonthStart(d), 1) : calMonthStart(d);
+  if (right > max) right = max;
+  cal.view = calAddMonths(right, -1); // left month
+}
+function calSyncState() {
+  if (cal.start) state.calendarFromDate = new Date(cal.start);
+  state.calendarToDate = new Date(cal.end || cal.start || new Date());
+}
+function calSyncInputs() {
+  const f = document.getElementById("calFromInput"), t = document.getElementById("calToInput");
+  if (document.activeElement !== f) f.value = calFmt(cal.start);
+  if (document.activeElement !== t) t.value = calFmt(cal.end);
+  f.classList.remove("bad"); t.classList.remove("bad");
+  t.classList.toggle("active-end", cal.phase === "end");
+}
+function calShowErr(msg) {
+  const e = document.getElementById("calFieldErr");
+  e.hidden = !msg; e.textContent = msg || "";
+}
+function calHint() {
+  const h = document.getElementById("calHint");
+  if (cal.phase === "end") { h.textContent = "Now pick the end date"; return; }
+  if (cal.start && cal.end) {
+    const n = Math.round((cal.end - cal.start) / 86400000) + 1;
+    h.textContent = n.toLocaleString(LOCALE) + " day" + (n === 1 ? "" : "s") + " selected";
+  } else h.textContent = "";
+}
 
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  dayNames.forEach(d => {
-    const hdr = document.createElement('div');
-    hdr.className = 'day-header';
-    hdr.textContent = d;
-    grid.appendChild(hdr);
+// Kept for the callers: renders the whole picker (both months).
+function renderCalendar() { if (cal.view) calRender(); }
+
+function calRender() {
+  const body = document.getElementById("calBody");
+  if (cal.mode === "months") body.innerHTML = calMonthsHtml();
+  else if (cal.mode === "years") body.innerHTML = calYearsHtml();
+  else {
+    const max = calMonthStart(calToday0()), right = calAddMonths(cal.view, 1);
+    body.innerHTML = '<div class="cal-months">' + calMonthHtml(cal.view, true, cal.view > calMonthStart(CAL_MIN), false) +
+      calMonthHtml(right, false, false, right < max) + "</div>";
+    calPaint();
+  }
+  calHint();
+  if (cal.focus) {
+    const el = body.querySelector('[data-date="' + cal.focus + '"]');
+    if (el) el.focus();
+    cal.focus = null;
+  }
+}
+function calMonthHtml(first, isLeft, prevOk, nextOk) {
+  const y = first.getFullYear(), m = first.getMonth();
+  const name = first.toLocaleString(LOCALE, { month: "long", year: "numeric" });
+  const nav = (dir, ok, label) => '<button type="button" class="cal-nav" data-nav="' + dir + '" aria-label="' + label + '"' + (ok ? "" : " disabled") + ">" + (dir < 0 ? "\u2039" : "\u203a") + "</button>";
+  let h = '<div class="cal-month"><div class="cal-mhead">' +
+    (isLeft ? nav(-1, prevOk, "Previous month") : "<span></span>") +
+    '<button type="button" class="cal-title" data-zoom="months" data-year="' + y + '" title="Jump to another month or year">' + name + ' <span class="chev">\u25be</span></button>' +
+    (isLeft ? '<span class="cal-nav-r"></span>' : "") + (!isLeft ? nav(1, nextOk, "Next month") : "") + "</div>";
+  // On narrow screens only the left month shows, so it gets a "next" arrow too (hidden on wide screens).
+  h = h.replace('<span class="cal-nav-r"></span>', '<span class="cal-nav-narrow">' + nav(1, calAddMonths(first, 1) <= calMonthStart(calToday0()), "Next month") + "</span>");
+  h += '<div class="calendar-grid" role="grid">';
+  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(d => { h += '<div class="day-header">' + d + "</div>"; });
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7; // Monday-first, as in Google Ads
+  for (let i = 0; i < lead; i++) h += '<button type="button" class="day-btn blank" tabindex="-1" disabled></button>';
+  const days = new Date(y, m + 1, 0).getDate(), todayK = calKey(calToday0());
+  for (let d = 1; d <= days; d++) {
+    const dt = new Date(y, m, d), k = calKey(dt), off = calOutOfBounds(dt);
+    h += '<button type="button" class="day-btn' + (k === todayK ? " today" : "") + '" data-date="' + k + '" tabindex="-1"' +
+      ' aria-label="' + dt.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + '"' + (off ? " disabled" : "") + ">" + d + "</button>";
+  }
+  return h + "</div></div>";
+}
+// Range colouring, without re-rendering (so hovering stays smooth).
+function calPaint() {
+  const s = cal.start, e = cal.phase === "end" ? null : cal.end;
+  let lo = s, hi = e, preview = false;
+  if (cal.phase === "end" && s && cal.hover) { lo = cal.hover < s ? cal.hover : s; hi = cal.hover < s ? s : cal.hover; preview = true; }
+  const loK = lo ? calKey(lo) : "", hiK = hi ? calKey(hi) : "";
+  let tabbed = false;
+  const focusK = calKey(cal.end || cal.start || calToday0());
+  document.querySelectorAll("#calBody .day-btn[data-date]").forEach(b => {
+    const k = b.dataset.date;
+    b.classList.toggle("r-start", !!loK && k === loK);
+    b.classList.toggle("r-end", !!hiK && k === hiK || (!hiK && k === loK));
+    b.classList.toggle("in-range", !!(loK && hiK) && k > loK && k < hiK);
+    b.classList.toggle("preview", preview && !!(loK && hiK) && k > loK && k < hiK);
+    b.setAttribute("aria-selected", (k === loK || k === hiK) ? "true" : "false");
+    if (k === focusK && !b.disabled) { b.tabIndex = 0; tabbed = true; } else b.tabIndex = -1;
   });
-
-  for (let i = firstDay.getDay() - 1; i >= 0; i--) {
-    const btn = document.createElement('button');
-    btn.className = 'day-btn other-month';
-    btn.textContent = prevLastDay.getDate() - i;
-    btn.disabled = true;
-    grid.appendChild(btn);
+  if (!tabbed) { const first = document.querySelector("#calBody .day-btn[data-date]:not(:disabled)"); if (first) first.tabIndex = 0; }
+}
+function calMonthsHtml() {
+  const y = cal.yearPage || cal.view.getFullYear(), max = calMonthStart(calToday0());
+  let h = '<div class="cal-single-head">' +
+    '<button type="button" class="cal-nav" data-yearstep="-1" aria-label="Previous year"' + (y > CAL_MIN.getFullYear() ? "" : " disabled") + ">\u2039</button>" +
+    '<button type="button" class="cal-title" data-zoom="years" style="justify-self:center" title="Jump to another year">' + y + ' <span class="chev">\u25be</span></button>' +
+    '<button type="button" class="cal-nav" data-yearstep="1" aria-label="Next year"' + (y < max.getFullYear() ? "" : " disabled") + ">\u203a</button></div>" +
+    '<div class="cal-pickgrid">';
+  for (let m = 0; m < 12; m++) {
+    const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
+    const off = first > max || last < CAL_MIN;
+    const cur = calSameMonth(first, cal.view) || calSameMonth(first, calAddMonths(cal.view, 1));
+    const inR = cal.start && cal.end && first <= cal.end && last >= cal.start;
+    h += '<button type="button" class="cal-pick' + (cur ? " current" : "") + (inR ? " has-range" : "") + '" data-month="' + m + '"' + (off ? " disabled" : "") + ">" + CAL_MONTHS[m] + "</button>";
   }
-
-  for (let d = 1; d <= lastDay.getDate(); d++) {
-    const btn = document.createElement('button');
-    btn.className = 'day-btn';
-    btn.textContent = d;
-    const fullDate = new Date(year, month, d);
-    const dateStr = formatDateForGAQL(fullDate);
-    const selectedStr = side === 'from' ? formatDateForGAQL(state.calendarFromDate) : formatDateForGAQL(state.calendarToDate);
-    if (dateStr === selectedStr) btn.classList.add('selected');
-    btn.onclick = () => {
-      if (side === 'from') state.calendarFromDate = fullDate;
-      else state.calendarToDate = fullDate;
-      renderCalendar(side);
-    };
-    grid.appendChild(btn);
+  return h + "</div>";
+}
+function calYearsHtml() {
+  const maxY = calToday0().getFullYear(), minY = CAL_MIN.getFullYear();
+  // Pages of 12 years ending at this year (2015–2026, 2003–2014, …), so the first page is all usable.
+  const pageStart = maxY - 11 - 12 * Math.floor((maxY - cal.yearPage) / 12);
+  let h = '<div class="cal-single-head">' +
+    '<button type="button" class="cal-nav" data-pagestep="-1" aria-label="Earlier years"' + (pageStart > minY ? "" : " disabled") + ">\u2039</button>" +
+    '<span class="cal-title" style="justify-self:center;cursor:default">' + Math.max(pageStart, minY) + " \u2013 " + (pageStart + 11) + "</span>" +
+    '<button type="button" class="cal-nav" data-pagestep="1" aria-label="Later years"' + (pageStart + 12 <= maxY ? "" : " disabled") + ">\u203a</button></div>" +
+    '<div class="cal-pickgrid">';
+  for (let y = pageStart; y < pageStart + 12; y++) {
+    const off = y > maxY || y < minY;
+    const inR = cal.start && cal.end && y >= cal.start.getFullYear() && y <= cal.end.getFullYear();
+    h += '<button type="button" class="cal-pick' + (y === cal.yearPage ? " current" : "") + (inR ? " has-range" : "") + '" data-year="' + y + '"' + (off ? " disabled" : "") + ">" + y + "</button>";
   }
-
-  for (let d = 1; d <= (7 - lastDay.getDay()) % 7; d++) {
-    const btn = document.createElement('button');
-    btn.className = 'day-btn other-month';
-    btn.textContent = d;
-    btn.disabled = true;
-    grid.appendChild(btn);
-  }
+  return h + "</div>";
 }
 
-function prevMonth(side) {
-  if (side === 'from') state.calendarFromDate = new Date(state.calendarFromDate.getFullYear(), state.calendarFromDate.getMonth() - 1);
-  else state.calendarToDate = new Date(state.calendarToDate.getFullYear(), state.calendarToDate.getMonth() - 1);
-  renderCalendar(side);
+function calPickDay(d) {
+  if (cal.phase === "start" || !cal.start) { cal.start = d; cal.end = null; cal.phase = "end"; }
+  else {
+    if (d < cal.start) { cal.end = cal.start; cal.start = d; } else cal.end = d;
+    cal.phase = "start"; cal.hover = null;
+  }
+  calSyncState(); calSyncInputs(); calShowErr(""); calPaint(); calHint();
+}
+function calGoToday() { cal.mode = "days"; calViewFor(calToday0()); calRender(); }
+function calApply() {
+  // A typed date that hasn't been committed yet (no blur) still counts.
+  if (!calCommitInput("from", true) || !calCommitInput("to", true)) return;
+  if (!cal.start) { calShowErr("Choose a start date."); return; }
+  if (!cal.end) cal.end = cal.start; // only one day picked
+  cal.phase = "start";
+  calSyncState();
+  applyCustomDate();
+}
+// Read a typed field. Returns false (and shows why) if it can't be used.
+function calCommitInput(which, quiet) {
+  const el = document.getElementById(which === "from" ? "calFromInput" : "calToInput");
+  const raw = el.value.trim();
+  if (!raw) {
+    // An empty "To" just means a single day; an empty "From" is only a problem if nothing was picked.
+    if (which === "from" && !cal.start) { el.classList.add("bad"); calShowErr("Enter a start date, e.g. 01/03/2025."); return false; }
+    return true;
+  }
+  if (raw === calFmt(which === "from" ? cal.start : cal.end)) return true;
+  const d = calParse(raw);
+  if (!d) { el.classList.add("bad"); calShowErr("\u201c" + raw + "\u201d isn\u2019t a date AdCanary recognises \u2014 try DD/MM/YYYY, e.g. 01/03/2025."); return false; }
+  if (d > calToday0()) { el.classList.add("bad"); calShowErr("Dates can\u2019t be in the future."); return false; }
+  if (d < CAL_MIN) { el.classList.add("bad"); calShowErr("Google Ads has no data before 2000."); return false; }
+  // A new start after the current end starts a fresh one-day range; an end typed before the start swaps them.
+  if (which === "from") { cal.start = d; if (!cal.end || cal.end < d) cal.end = d; } else { cal.end = d; if (!cal.start) cal.start = d; }
+  if (cal.start > cal.end) [cal.start, cal.end] = [cal.end, cal.start];
+  cal.phase = "start";
+  calShowErr(""); calSyncState();
+  el.value = calFmt(which === "from" ? cal.start : cal.end);
+  calSyncInputs();
+  // Bring the typed date into view if it isn't already.
+  if (!calSameMonth(d, cal.view) && !calSameMonth(d, calAddMonths(cal.view, 1))) { cal.mode = "days"; calViewFor(d); calRender(); }
+  else if (cal.mode === "days") { calPaint(); calHint(); }
+  return true;
 }
 
-function nextMonth(side) {
-  if (side === 'from') state.calendarFromDate = new Date(state.calendarFromDate.getFullYear(), state.calendarFromDate.getMonth() + 1);
-  else state.calendarToDate = new Date(state.calendarToDate.getFullYear(), state.calendarToDate.getMonth() + 1);
-  renderCalendar(side);
-}
+(function wireCalendar() {
+  const modal = document.getElementById("customDateModal"), body = document.getElementById("calBody");
+  // Every page opens the window by setting the "open" attribute: start fresh each time.
+  new MutationObserver(() => { if (modal.hasAttribute("open")) { calOpen(); setTimeout(() => { const b = body.querySelector('.day-btn[tabindex="0"]'); if (b) b.focus(); }, 0); } })
+    .observe(modal, { attributes: true, attributeFilter: ["open"] });
+  modal.addEventListener("mousedown", e => { if (e.target === modal) cancelCustomDate(); }); // click outside closes
+  body.addEventListener("click", e => {
+    const t = e.target.closest("button"); if (!t || t.disabled) return;
+    if (t.dataset.date) { calPickDay(parseGAQLDate(t.dataset.date)); return; }
+    if (t.dataset.nav) { cal.view = calAddMonths(cal.view, +t.dataset.nav); calRender(); return; }
+    if (t.dataset.zoom === "months") { cal.mode = "months"; cal.yearPage = +t.dataset.year || cal.view.getFullYear(); calRender(); body.querySelector(".cal-pick.current, .cal-pick:not(:disabled)")?.focus(); return; }
+    if (t.dataset.zoom === "years") { cal.mode = "years"; calRender(); body.querySelector(".cal-pick.current, .cal-pick:not(:disabled)")?.focus(); return; }
+    if (t.dataset.yearstep) { cal.yearPage += +t.dataset.yearstep; calRender(); return; }
+    if (t.dataset.pagestep) { cal.yearPage += 12 * +t.dataset.pagestep; const maxY = calToday0().getFullYear(); cal.yearPage = Math.max(CAL_MIN.getFullYear(), Math.min(maxY, cal.yearPage)); calRender(); return; }
+    if (t.dataset.month != null && t.dataset.month !== "") {
+      const first = new Date(cal.yearPage, +t.dataset.month, 1);
+      cal.mode = "days"; calViewFor(first, "left");
+      cal.focus = calKey(calOutOfBounds(first) ? calToday0() : first);
+      calRender(); return;
+    }
+    if (t.dataset.year && cal.mode === "years") { cal.yearPage = +t.dataset.year; cal.mode = "months"; calRender(); body.querySelector(".cal-pick:not(:disabled)")?.focus(); return; }
+  });
+  body.addEventListener("mouseover", e => {
+    if (cal.phase !== "end") return;
+    const t = e.target.closest(".day-btn[data-date]"); if (!t || t.disabled) return;
+    cal.hover = parseGAQLDate(t.dataset.date); calPaint();
+  });
+  body.addEventListener("mouseleave", () => { if (cal.phase === "end" && cal.hover) { cal.hover = null; calPaint(); } });
+  // Keyboard: arrows = day / week, PageUp/PageDown = month, Home/End = start/end of week.
+  body.addEventListener("keydown", e => {
+    const t = e.target.closest(".day-btn[data-date]"); if (!t) return;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    let d = parseGAQLDate(t.dataset.date);
+    if (step) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + step);
+    else if (e.key === "PageUp" || e.key === "PageDown") d = new Date(d.getFullYear(), d.getMonth() + (e.key === "PageUp" ? -1 : 1), Math.min(d.getDate(), 28));
+    else if (e.key === "Home") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+    else if (e.key === "End") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (6 - (d.getDay() + 6) % 7));
+    else return;
+    e.preventDefault();
+    if (d > calToday0()) d = calToday0();
+    if (d < CAL_MIN) d = new Date(CAL_MIN);
+    if (cal.phase === "end") { cal.hover = d; }
+    const k = calKey(d);
+    if (!calSameMonth(d, cal.view) && !calSameMonth(d, calAddMonths(cal.view, 1))) { calViewFor(d, d < cal.view ? "left" : "right"); cal.focus = k; calRender(); }
+    else { calPaint(); const b = body.querySelector('[data-date="' + k + '"]'); if (b) { body.querySelectorAll(".day-btn[data-date]").forEach(x => x.tabIndex = -1); b.tabIndex = 0; b.focus(); } }
+  });
+  modal.addEventListener("keydown", e => {
+    if (!modal.hasAttribute("open")) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (cal.mode !== "days") { cal.mode = cal.mode === "years" ? "months" : "days"; calRender(); return; } // step back out of the month / year grid first
+      cancelCustomDate();
+    }
+  });
+  ["from", "to"].forEach(which => {
+    const el = document.getElementById(which === "from" ? "calFromInput" : "calToInput");
+    el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (calCommitInput(which)) { if (which === "from") document.getElementById("calToInput").focus(); else calApply(); } } });
+    el.addEventListener("blur", () => { if (el.value.trim()) calCommitInput(which, false); });
+    el.addEventListener("input", () => {
+      el.classList.remove("bad");
+      // Move the calendar as soon as a full date has been typed (doesn't change the range until Enter / leaving the field).
+      const d = calParse(el.value);
+      if (d && !calOutOfBounds(d) && cal.mode === "days" && !calSameMonth(d, cal.view) && !calSameMonth(d, calAddMonths(cal.view, 1))) { calViewFor(d); calRender(); }
+    });
+  });
+})();
 
 function closeCustomDateModal() {
   document.getElementById("customDateModal").removeAttribute("open");
@@ -3979,6 +4268,13 @@ const TEXT_OP_OPTIONS =
   '<option value="ncontains_cs">does not contain (case sensitive)</option>' +
   '<option value="equals_cs">equals (case sensitive)</option>' +
   '<option value="starts">starts with</option>';
+// Location filters (Geo Coverage "Targeted Location", Locations "Location"): match the name shown
+// in the table's first column. With "contains"-type operators the grey line under it counts too
+// (e.g. "Scotland" finds every Scottish city); "equals" / "starts with" use the name alone.
+function matchLocationFilter(name, sub, op, needle) {
+  const whole = /^(equals_cs|starts)$/.test(op) || !sub ? name : name + ", " + sub;
+  return matchTextFilter(whole, op, needle);
+}
 function matchTextFilter(haystack, op, needle) {
   if (!needle) return true;
   const values = String(needle).split(/\r?\n/).map(v => v.trim()).filter(Boolean);
@@ -9374,7 +9670,7 @@ function nearestPlace(lat, lng) {
   for (const [n, la, lo] of UK_GAZETTEER) { const dy = la - lat, dx = (lo - lng) * cl, d = dy * dy + dx * dx; if (d < bd) { bd = d; best = n; } }
   return best;
 }
-const geoState = { loadedAccount: null, radius: [], locations: [], excluded: [], map: null, layer: null, dateRange: SHARED_DATE_RANGE, filters: { names: new Set(), status: new Set(["ENABLED"]) }, allCampaigns: new Set(), campaignStatus: new Map(), columnWidths: {}, sort: { key: "clicks", dir: "desc" }, wired: false };
+const geoState = { loadedAccount: null, radius: [], locations: [], excluded: [], map: null, layer: null, dateRange: SHARED_DATE_RANGE, filters: { names: new Set(), status: new Set(["ENABLED"]), loc: "", locOp: "contains" }, allCampaigns: new Set(), campaignStatus: new Map(), columnWidths: {}, sort: { key: "clicks", dir: "desc" }, wired: false };
 // Geo table columns. Targeted Location is always shown; the metrics are chosen via the Columns popup.
 const GEO_COLUMNS = [
   { key: "label", label: "Targeted Location", align: "txt", width: 250, locked: true },
@@ -9423,6 +9719,9 @@ function populateGeoFilterOptions() {
   document.getElementById("geoStatusEnabled").checked = geoState.filters.status.has("ENABLED");
   document.getElementById("geoStatusPaused").checked = geoState.filters.status.has("PAUSED");
   document.getElementById("geoStatusEnded").checked = geoState.filters.status.has("ENDED");
+  const op = document.getElementById("geofLocOp"); if (!op.options.length) op.innerHTML = TEXT_OP_OPTIONS;
+  op.value = geoState.filters.locOp || "contains";
+  document.getElementById("geofLoc").value = geoState.filters.loc || "";
 }
 
 function applyGeoFilters() {
@@ -9432,6 +9731,8 @@ function applyGeoFilters() {
   if (document.getElementById("geoStatusPaused").checked) st.add("PAUSED");
   if (document.getElementById("geoStatusEnded").checked) st.add("ENDED");
   geoState.filters.status = st;
+  geoState.filters.loc = document.getElementById("geofLoc").value;
+  geoState.filters.locOp = document.getElementById("geofLocOp").value || "contains";
   document.getElementById("geoFiltersMenu").hidden = true;
   updateGeoFilterCount();
   renderGeoCoverage();
@@ -9440,6 +9741,7 @@ function applyGeoFilters() {
 function resetGeoFilters() {
   geoState.filters.names = new Set([...geoState.allCampaigns].filter(n => geoState.campaignStatus.get(n) === "ENABLED"));
   geoState.filters.status = new Set(["ENABLED"]);
+  geoState.filters.loc = ""; geoState.filters.locOp = "contains";
   populateGeoFilterOptions();
   updateGeoFilterCount();
   renderGeoCoverage();
@@ -9448,7 +9750,9 @@ function resetGeoFilters() {
 function updateGeoFilterCount() {
   const f = geoState.filters;
   const el = document.getElementById("geoFilterCount");
-  if (f.names.size > 0) { el.textContent = f.names.size; el.hidden = false; } else { el.hidden = true; }
+  const locOn = (f.loc || "").trim() ? 1 : 0;
+  if (f.names.size > 0 || locOn) { el.textContent = f.names.size + locOn; el.hidden = false; } else { el.hidden = true; }
+  markFilterGroup("geo-group-loc", locOn);
   markFilterGroup("geo-group-name", f.names.size);
   markFilterGroup("geo-group-status", f.status.size);
 }
@@ -9544,7 +9848,7 @@ const LOC_SHAPE_LEVELS = new Set(["country", "region"]);
 function locPlural(n) { const l = locLevel(); return fmtInt(n) + " " + (n === 1 ? l[1].toLowerCase() : l[2]); }
 const locState = { rows: [], cities: {}, unattributed: null, loadedKey: null, map: null, layer: null, markers: new Map(),
   sort: { key: "conversions", dir: "desc" }, columnWidths: {}, heatmap: false, sideWidth: null, wired: false, pageSize: 10, currentPage: 1, level: "city",
-  filters: { metric: "conversions", status: new Set(["ENABLED"]), minClicks: 0, minConv: 1 }, view: [], selected: null,
+  filters: { metric: "conversions", status: new Set(["ENABLED"]), minClicks: 0, minConv: 1, loc: "", locOp: "contains" }, view: [], selected: null,
   geo: { token: 0, total: 0, done: 0, running: false, pending: {} }, fitNext: true,
   shapes: {}, shapeRun: { token: 0, running: false, tried: new Set() } };
 const LOC_COLUMNS = [
@@ -9605,6 +9909,8 @@ try {
     if (Array.isArray(f.status)) locState.filters.status = new Set(f.status);
     if (f.minClicks >= 0) locState.filters.minClicks = +f.minClicks || 0;
     if (f.minConv >= 0) locState.filters.minConv = +f.minConv || 0;
+    if (typeof f.loc === "string") locState.filters.loc = f.loc;
+    if (typeof f.locOp === "string") locState.filters.locOp = f.locOp;
   }
 } catch {}
 const LOC_STATUS_BOXES = [["locStatusEnabled", "ENABLED"], ["locStatusPaused", "PAUSED"], ["locStatusEnded", "ENDED"]];
@@ -9644,6 +9950,10 @@ function syncLocFilterBoxes() {
   LOC_STATUS_BOXES.forEach(([id, v]) => { document.getElementById(id).checked = f.status.has(v); });
   document.getElementById("locMinClicks").value = f.minClicks || 0;
   document.getElementById("locMinConv").value = f.minConv || 0;
+  const op = document.getElementById("locfLocOp"); if (!op.options.length) op.innerHTML = TEXT_OP_OPTIONS;
+  op.value = f.locOp || "contains";
+  document.getElementById("locfLoc").value = f.loc || "";
+  document.getElementById("locFilterLocTitle").textContent = locLevel()[1];
 }
 function applyLocFilters() {
   const prevMetric = locState.filters.metric;
@@ -9652,8 +9962,10 @@ function applyLocFilters() {
     status: new Set(LOC_STATUS_BOXES.filter(([id]) => document.getElementById(id).checked).map(([, v]) => v)),
     minClicks: Math.max(0, parseInt(document.getElementById("locMinClicks").value, 10) || 0),
     minConv: Math.max(0, parseFloat(document.getElementById("locMinConv").value) || 0),
+    loc: document.getElementById("locfLoc").value,
+    locOp: document.getElementById("locfLocOp").value || "contains",
   };
-  savePageFilters("locations", { metric: locState.filters.metric, status: [...locState.filters.status], minClicks: locState.filters.minClicks, minConv: locState.filters.minConv });
+  savePageFilters("locations", { metric: locState.filters.metric, status: [...locState.filters.status], minClicks: locState.filters.minClicks, minConv: locState.filters.minConv, loc: locState.filters.loc, locOp: locState.filters.locOp });
   locState.currentPage = 1;
   document.getElementById("locFiltersMenu").hidden = true;
   if (prevMetric !== locState.filters.metric && locState.sort.key === prevMetric) locState.sort = { key: locState.filters.metric, dir: "desc" };
@@ -9663,14 +9975,16 @@ function applyLocFilters() {
   locStartGeocode();
 }
 function resetLocFilters() {
-  locState.filters = { metric: "conversions", status: new Set(["ENABLED"]), minClicks: 0, minConv: 1 };
+  locState.filters = { metric: "conversions", status: new Set(["ENABLED"]), minClicks: 0, minConv: 1, loc: "", locOp: "contains" };
   syncLocFilterBoxes(); applyLocFilters();
 }
 function updateLocFilterCount() {
   const f = locState.filters;
-  const n = (f.status.size ? 1 : 0) + (f.minClicks > 0 ? 1 : 0) + (f.minConv > 0 ? 1 : 0);
+  const locOn = (f.loc || "").trim() ? 1 : 0;
+  const n = (f.status.size ? 1 : 0) + (f.minClicks > 0 ? 1 : 0) + (f.minConv > 0 ? 1 : 0) + locOn;
   const el = document.getElementById("locFilterCount");
   if (n) { el.textContent = n; el.hidden = false; } else el.hidden = true;
+  markFilterGroup("loc-group-loc", locOn);
   markFilterGroup("loc-group-status", f.status.size);
   markFilterGroup("loc-group-min", f.minClicks > 0 ? 1 : 0);
   markFilterGroup("loc-group-minconv", f.minConv > 0 ? 1 : 0);
@@ -9812,7 +10126,8 @@ function locAggregate() {
     }
     locSum([r], c);
   });
-  return [...by.values()].filter(c => c.clicks >= (f.minClicks || 0) && c.conversions >= (f.minConv || 0) && (c.impressions || c.clicks || c.conversions)).map(locRates);
+  return [...by.values()].filter(c => c.clicks >= (f.minClicks || 0) && c.conversions >= (f.minConv || 0) && (c.impressions || c.clicks || c.conversions) &&
+    matchLocationFilter(c.label, c.sub, f.locOp, f.loc)).map(locRates);
 }
 
 function renderLocations() {
@@ -10836,9 +11151,16 @@ async function loadGeoCoverage(customerId) {
 }
 
 function renderGeoCoverage() {
-  const radius = geoState.radius.filter(geoRowVisible);
-  const locations = geoState.locations.filter(geoRowVisible);
-  const excluded = geoState.excluded.filter(geoRowVisible);
+  const radiusLabel = (b) => {
+    const u = b.radiusUnits === "MILES" ? "mi" : "km";
+    const where = b.city || nearestPlace(b.lat, b.lng);
+    return where ? (b.radius + " " + u + " around " + where) : (b.radius + " " + u + " radius");
+  };
+  // Targeted Location filter: the name in the table's first column (radius label or location name).
+  const lf = geoState.filters, locOk = name => matchLocationFilter(name, "", lf.locOp, lf.loc);
+  const radius = geoState.radius.filter(b => geoRowVisible(b) && locOk(radiusLabel(b)));
+  const locations = geoState.locations.filter(l => geoRowVisible(l) && locOk(l.name || ("Location " + l.geoTargetId)));
+  const excluded = geoState.excluded.filter(l => geoRowVisible(l) && locOk(l.name || ("Location " + l.geoTargetId)));
   showEl("geoLayout", true);
   // Cap notice — the map only geocodes boundaries for the first N named/excluded locations.
   const capEl = document.getElementById("geoCapNotice");
@@ -10853,11 +11175,6 @@ function renderGeoCoverage() {
   if (geoState.sideWidth) document.getElementById("geoSide").style.flexBasis = geoState.sideWidth + "px";
 
   // ----- left table: every targeted location + clicks -----
-  const radiusLabel = (b) => {
-    const u = b.radiusUnits === "MILES" ? "mi" : "km";
-    const where = b.city || nearestPlace(b.lat, b.lng);
-    return where ? (b.radius + " " + u + " around " + where) : (b.radius + " " + u + " radius");
-  };
   const rows = [];
   const geoRow = (label, sub, x) => {
     const clicks = x.clicks || 0, cost = x.cost || 0, conversions = x.conversions || 0;
@@ -10882,7 +11199,7 @@ function renderGeoCoverage() {
     ? rows.map(r => '<tr>' + cols.map(c => c.locked
         ? '<td data-col="label">' + escapeHtml(r.label) + (r.sub ? '<span class="loc-sub">' + escapeHtml(r.sub) + "</span>" : "") + "</td>"
         : '<td class="clk" data-col="' + c.key + '"' + (c.key === "cpa" && !r.conversions ? "" : heat(c.key, r[c.key])) + ">" + c.fmt(r) + "</td>").join("") + "</tr>").join("")
-    : '<tr><td class="empty" colspan="' + cols.length + '">No location targeting found for this account.</td></tr>';
+    : '<tr><td class="empty" colspan="' + cols.length + '">' + ((lf.loc || "").trim() ? "No targeted locations match the Targeted Location filter." : "No location targeting found for this account.") + "</td></tr>";
   wireColumnResize({ colgroup: "geo-colgroup", thead: "geo-thead", tbody: "geo-tbody" }, geoState.columnWidths, (k) => {
     const s = geoState.sort;
     geoState.sort = s.key === k ? { key: k, dir: s.dir === "desc" ? "asc" : "desc" } : { key: k, dir: "desc" };
