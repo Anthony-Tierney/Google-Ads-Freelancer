@@ -5474,14 +5474,21 @@ function repAnnVisible() {
 // Human-readable description of one annotation.
 function repAnnText(it) {
   if (it.kind === "note") return it.text;
+  // Landing pages read as two lines (shown as line breaks; one line where space is tight):
+  //   Landing page was: x
+  //   Landing page is: y
+  // with a short first line only when it adds something (several ads, a new ad, a sitelink…).
   if (it.kind === "landing") {
     const n = it.count > 1 ? it.count : 0;
     const scope = it.scope ? " (" + it.scope + ")" : "";
-    if (it.label === "New landing page") return "New landing page in use" + scope + ": " + repShortUrl(it.to);
-    if (it.label === "Landing page no longer used") return "Landing page no longer used" + scope + ": " + repShortUrl(it.from);
-    if (it.label === "New ad") return (n ? n + " new ads" : "New ad") + " with a new landing page: " + repShortUrl(it.to);
-    const what = it.label === "Ad URL" ? (n ? "Landing page changed on " + n + " ads" : "Landing page changed") : it.label + " changed" + scope;
-    return what + ": " + (it.from ? repShortUrl(it.from) + " \u2192 " : "") + repShortUrl(it.to);
+    const was = it.from ? "Landing page was: " + repShortUrl(it.from) : "", is = it.to ? "Landing page is: " + repShortUrl(it.to) : "";
+    let head = "";
+    if (it.label === "New landing page") head = "New landing page in use" + scope;
+    else if (it.label === "Landing page no longer used") head = "Landing page no longer used" + scope;
+    else if (it.label === "New ad") head = n ? n + " new ads" : "New ad";
+    else if (it.label === "Ad URL") head = n ? "Changed on " + n + " ads" : "";
+    else head = it.label + " changed" + scope;
+    return [head, was, is].filter(Boolean).join("\n");
   }
   const f = v => v == null ? "\u2014" : it.unit === "money" ? fmtCurrency(v) : it.unit === "pct" ? Math.round(v * 100) + "%" : String(v);
   const scope = it.scope ? " (" + it.scope + ")" : "";
@@ -5494,7 +5501,7 @@ function repAnnText(it) {
 // URLs for display: drop the protocol and "www.", keep the path, shorten very long ones in the middle.
 function repShortUrl(u) {
   let s = String(u || "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
-  return s.length > 64 ? s.slice(0, 38) + "\u2026" + s.slice(-22) : s;
+  return s.length > 90 ? s.slice(0, 55) + "\u2026" + s.slice(-30) : s;
 }
 function repAnnWhere(it) {
   const acct = GLOBAL_ACCOUNT === "ALL" && it.accountName ? it.accountName + " \u00b7 " : "";
@@ -5518,11 +5525,11 @@ function repAnnTip(e, i) {
   if (items.length === 1) {
     const it = items[0];
     tip.innerHTML = '<div class="t-meta">' + escapeHtml(fmtAnnDate(it.date) + " \u00b7 " + repAnnWhere(it)) + "</div>" +
-      '<div class="t-what">' + escapeHtml(repAnnText(it)) + "</div>";
+      '<div class="t-what">' + escapeHtml(repAnnText(it)).replace(/\n/g, "<br>") + "</div>";
   } else {
     const when = (repGranularity === "day" ? "on " : repGranularity === "week" ? "in the week of " : "in ") + (repAnnBars[i] ? repAnnBars[i].label : "this period");
     tip.innerHTML = '<div class="t-what">' + items.length + " changes " + escapeHtml(when) + "</div>" +
-      items.slice(0, 3).map(it => '<div class="t-meta">' + escapeHtml((it.kind === "landing" ? "" : REP_ANN_TYPES[it.kind].short + ": ") + repAnnText(it)) + "</div>").join("") +
+      items.slice(0, 3).map(it => '<div class="t-meta">' + escapeHtml((it.kind === "landing" ? "" : REP_ANN_TYPES[it.kind].short + ": ") + repAnnText(it).replace(/\n/g, " \u00b7 ")) + "</div>").join("") +
       '<div class="t-more">' + (items.length > 3 ? "+" + (items.length - 3) + " more \u2014 " : "") + "Click for details</div>";
   }
   tip.hidden = false;
@@ -5563,7 +5570,7 @@ function renderRepAnnPanel(i) {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button></div>' +
     items.map(it => '<div class="rep-ann-item"><span class="sw">' + repAnnBadge(it.kind, repAnnIconKey(it), 16) + "</span>" +
       '<span class="d">' + escapeHtml(fmtAnnDate(it.date)) + "</span>" +
-      '<span><span class="what">' + escapeHtml(repAnnText(it)) + '</span><br><span class="who">' + escapeHtml(repAnnWhere(it)) + (repAnnWho(it) ? " \u00b7 " + escapeHtml(repAnnWho(it)) : "") + "</span></span>" +
+      '<span><span class="what">' + escapeHtml(repAnnText(it)).replace(/\n/g, "<br>") + '</span><br><span class="who">' + escapeHtml(repAnnWhere(it)) + (repAnnWho(it) ? " \u00b7 " + escapeHtml(repAnnWho(it)) : "") + "</span></span>" +
       (it.kind === "note" ? '<button class="del" onclick="deleteRepNote(\'' + escapeHtml(it.accountId) + "','" + escapeHtml(it.id) + '\')">Delete</button>' : "<span></span>") + "</div>").join("");
 }
 
