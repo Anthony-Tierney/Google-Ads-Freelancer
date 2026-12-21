@@ -5055,6 +5055,14 @@ function renderReportingChart() {
   document.getElementById("repChartBody").innerHTML = renderRepChartSvg(bars, metric, metric2);
   renderRepAnnLegend();
   // Re-sync the open list with what's on the graph now (filters, granularity or data may have changed).
+  // After a page refresh: reopen the list that was open, once this account's annotations are in.
+  const r = repAnn.restore;
+  if (r && !repAnn.openKey && repAnn.key && !repAnn.loading) {
+    repAnn.restore = null;
+    if (r.account === GLOBAL_ACCOUNT && (r.campaign || "") === (getCampPickerValue() || "") && repAnnBars.some(b => repGranularity + "|" + b.sortKey === r.key)) {
+      repAnn.openKey = r.key; repAnn.collapsed = !!r.collapsed;
+    } else saveRepAnnOpen(); // that marker isn't here any more: forget it
+  }
   const oi = repAnn.openKey ? repAnnBars.findIndex(b => repGranularity + "|" + b.sortKey === repAnn.openKey) : -1;
   renderRepAnnPanel(oi >= 0 ? oi : null);
 }
@@ -5400,7 +5408,13 @@ function repAnnBadge(kind, iconKey, size) {
 }
 let repAnnShow = { budget: true, bidding: true, status: true, landing: true, note: true };
 try { const p = uiGet("reporting"); if (p && p.annShow) repAnnShow = Object.assign(repAnnShow, p.annShow); } catch {}
-const repAnn = { key: null, changes: [], notes: [], historyFrom: null, warning: "", loading: false, openIdx: null, openKey: null, token: 0, collapsed: false };
+const repAnn = { key: null, changes: [], notes: [], historyFrom: null, warning: "", loading: false, openIdx: null, openKey: null, token: 0, collapsed: false, restore: null };
+// The open change list (and whether it's collapsed) is remembered, so a page refresh reopens it.
+// Saved per account + campaign; reopened once the annotations have loaded, if that marker is still on the graph.
+try { const p = uiGet("reporting"); if (p && p.annOpen && p.annOpen.key) repAnn.restore = p.annOpen; } catch {}
+function saveRepAnnOpen() {
+  uiSave("reporting", { annOpen: repAnn.openKey ? { key: repAnn.openKey, collapsed: !!repAnn.collapsed, account: GLOBAL_ACCOUNT, campaign: getCampPickerValue() || "" } : null });
+}
 let repAnnBuckets = [], repAnnBars = [];
 const p2d = n => String(n).padStart(2, "0");
 const ymd = d => d.getFullYear() + "-" + p2d(d.getMonth() + 1) + "-" + p2d(d.getDate());
@@ -5548,7 +5562,9 @@ function openRepAnnPanel(i) {
   repAnn.openKey = repAnn.openKey === key ? null : key;
   repAnn.openIdx = repAnn.openKey ? i : null;
   repAnn.collapsed = false; // a newly opened marker always shows its list
+  repAnn.restore = null;
   renderRepAnnPanel(repAnn.openIdx);
+  saveRepAnnOpen();
 }
 function toggleRepAnnPanel() {
   repAnn.collapsed = !repAnn.collapsed;
@@ -5556,6 +5572,7 @@ function toggleRepAnnPanel() {
   el.classList.toggle("collapsed", repAnn.collapsed);
   const b = el.querySelector(".hd button");
   if (b) { const t = repAnn.collapsed ? "Expand" : "Collapse"; b.title = t; b.setAttribute("aria-label", t); b.setAttribute("aria-expanded", String(!repAnn.collapsed)); }
+  saveRepAnnOpen();
 }
 function renderRepAnnPanel(i) {
   const el = document.getElementById("repAnnPanel");
