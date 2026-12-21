@@ -1277,10 +1277,10 @@
                 <button class="filters-btn" onclick="stZoomFit()" title="Fit the whole structure on screen">Fit</button>
               </div>
               <div class="filters">
-                <button class="filters-btn" onclick="stExpandAll(true)">Expand all</button>
-              </div>
-              <div class="filters">
-                <button class="filters-btn" onclick="stExpandAll(false)">Collapse all</button>
+                <button class="filters-btn st-toggle-all" id="stToggleAllBtn" onclick="stToggleAll()" aria-pressed="false">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="stToggleAllIcon" d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+                  <span id="stToggleAllLabel">Collapse all</span>
+                </button>
               </div>
               <div class="filters" id="stFilterGroup">
                 <button class="filters-btn" id="stFiltersBtn" aria-haspopup="true" title="Filters">
@@ -10554,6 +10554,7 @@ function renderStructure() {
     .filter(c => (!f.camp.size || f.camp.has(c.status)) && (!pick || c.name === pick))
     .map(c => Object.assign({}, c, { ags: c.adGroups.filter(a => !f.ag.size || f.ag.has(a.status)) }));
   const agTotal = camps.reduce((a, c) => a + c.ags.length, 0);
+  stSyncToggleAll(camps);
   document.getElementById("stSummary").textContent = camps.length + " campaign" + (camps.length === 1 ? "" : "s") + " \u00b7 " + agTotal + " ad group" + (agTotal === 1 ? "" : "s") + " shown";
   const acct = ACCOUNTS.find(a => a.id === GLOBAL_ACCOUNT) || { name: "", formatted: GLOBAL_ACCOUNT };
   const accNode = '<div class="st-node st-acc"><div class="st-acc-logo">' + logoHtml(acct.id, acct.name) + '</div><div class="st-acc-text"><div class="st-acc-name">' + escapeHtml(acct.name || "Account") + '</div><div class="st-acc-meta">' + escapeHtml(acct.formatted || "") + " \u00b7 " + camps.length + " campaigns \u00b7 " + agTotal + " ad groups</div></div></div>";
@@ -10596,6 +10597,26 @@ function renderStructure() {
 function stToggle(id) {
   structState.collapsed.has(id) ? structState.collapsed.delete(id) : structState.collapsed.add(id);
   renderStructure();
+}
+// One button for both: "Expand all" while any shown campaign (with ad groups) is collapsed,
+// otherwise "Collapse all".
+function stAnyCollapsed(camps) {
+  return (camps || structState.campaigns).some(c => (c.ags || c.adGroups || []).length && structState.collapsed.has(c.id));
+}
+function stSyncToggleAll(camps) {
+  const any = stAnyCollapsed(camps);
+  const lbl = document.getElementById("stToggleAllLabel"), icon = document.getElementById("stToggleAllIcon"), btn = document.getElementById("stToggleAllBtn");
+  if (!lbl) return;
+  lbl.textContent = any ? "Expand all" : "Collapse all";
+  // Arrows apart = expand, arrows together = collapse.
+  icon.setAttribute("d", any ? "M7 15l5 5 5-5M7 9l5-5 5 5" : "M7 20l5-5 5 5M7 4l5 5 5-5");
+  btn.title = any ? "Show every campaign's ad groups" : "Hide all ad groups and keywords";
+}
+function stToggleAll() {
+  const f = structState.filters, pick = getCampPickerValue();
+  const shown = structState.campaigns.filter(c => (!f.camp.size || f.camp.has(c.status)) && (!pick || c.name === pick))
+    .map(c => Object.assign({}, c, { ags: c.adGroups.filter(a => !f.ag.size || f.ag.has(a.status)) }));
+  stExpandAll(stAnyCollapsed(shown));
 }
 function stExpandAll(open) {
   structState.collapsed = open ? new Set() : new Set(structState.campaigns.map(c => c.id));
