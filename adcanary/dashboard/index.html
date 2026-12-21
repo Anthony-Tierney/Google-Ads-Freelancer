@@ -704,8 +704,6 @@
   .cal2 { width: 640px; max-width: calc(100vw - 32px); }
   .cal-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
   .cal-top h3 { margin: 0 !important; }
-  .cal-today { font: inherit; font-size: 12.5px; font-weight: 560; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; cursor: pointer; }
-  .cal-today:hover { background: var(--accent-soft); }
   .cal-fields { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 6px; }
   .cal-field { flex: 1; display: flex; flex-direction: column; gap: 5px; }
   .cal-field input { font: inherit; font-size: 13.5px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; }
@@ -3123,7 +3121,6 @@
         <div class="calendar-content cal2">
           <div class="cal-top">
             <h3 id="calendarTitle">Custom date range</h3>
-            <button type="button" class="cal-today" onclick="calGoToday()" title="Show the current month">Today</button>
           </div>
           <div class="cal-fields">
             <label class="cal-field"><span class="picker-label">From</span>
@@ -3709,7 +3706,47 @@ function openCompareCustom() {
    1 Mar 2023, 2023-03-01 …). Keyboard: arrows move a day/week, PageUp/PageDown a month, Enter
    selects, Esc closes. Callers keep the old interface: set state.calendarFromDate / calendarToDate,
    call renderCalendar(), open #customDateModal; applyCustomDate() reads the same two dates. */
-const CAL_MIN = new Date(2000, 0, 1); // Google Ads (AdWords) launched Oct 2000 — nothing earlier exists
+// Earliest pickable date = the first day the account in view had an impression (/api/firstdate,
+// remembered per account in this browser). For "All accounts" it's the earliest of them. Until
+// it's known, 1 Jan 2000 (before Google Ads existed) is the fallback.
+const CAL_FALLBACK_MIN = new Date(2000, 0, 1);
+const CAL_FIRST_LS = "calFirstDate_v1";
+const calFirst = { mem: {}, pending: {} };
+try { calFirst.mem = JSON.parse(localStorage.getItem(CAL_FIRST_LS) || "{}") || {}; } catch {}
+function calAccountIds() {
+  if (GLOBAL_ACCOUNT && GLOBAL_ACCOUNT !== "ALL") return [String(GLOBAL_ACCOUNT).replace(/-/g, "")];
+  return (typeof ACCOUNTS !== "undefined" && ACCOUNTS ? ACCOUNTS : []).map(a => String(a.id || a.customerId || "").replace(/-/g, "")).filter(Boolean);
+}
+// The earliest date for the account(s) in view, or null while any of them is still unknown.
+function calKnownMin() {
+  const ids = calAccountIds();
+  if (!ids.length) return null;
+  let min = null;
+  for (const id of ids) {
+    const v = calFirst.mem[id];
+    if (v === undefined) return null;
+    if (v) { const d = new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)); if (!min || d < min) min = d; }
+  }
+  return min; // null here = none of them has an impression yet → no extra limit
+}
+function calMin() { return calKnownMin() || CAL_FALLBACK_MIN; }
+// Look up any accounts we don't know yet (4 at a time), then re-draw the open picker.
+async function calLoadFirstDates() {
+  const todo = calAccountIds().filter(id => calFirst.mem[id] === undefined && !calFirst.pending[id]);
+  if (!todo.length) return;
+  todo.forEach(id => { calFirst.pending[id] = true; });
+  const one = async id => {
+    try {
+      const r = await fetch("/api/firstdate?customerId=" + encodeURIComponent(id), { credentials: "same-origin" });
+      const d = await r.json();
+      if (r.ok && !d.error) calFirst.mem[id] = d.firstDate || "";
+    } catch { /* leave unknown: the fallback applies */ }
+    delete calFirst.pending[id];
+  };
+  for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(one));
+  try { localStorage.setItem(CAL_FIRST_LS, JSON.stringify(calFirst.mem)); } catch {}
+  if (document.getElementById("customDateModal").hasAttribute("open")) calRender();
+}
 const CAL_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const cal = { start: null, end: null, phase: "start", hover: null, view: null, mode: "days", yearPage: 0, focus: null };
 const calDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
@@ -3719,7 +3756,7 @@ const calMonthStart = d => new Date(d.getFullYear(), d.getMonth(), 1);
 const calAddMonths = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, 1);
 const calSameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 const calFmt = d => d ? String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear() : "";
-const calOutOfBounds = d => d > calToday0() || d < CAL_MIN;
+const calOutOfBounds = d => d > calToday0() || d < calMin();
 
 // Typed dates, day first (UK): 1/3/2023, 01-03-23, 1.3.2023, 01032023, 1 Mar 2023, March 1st 2023, 2023-03-01.
 function calParse(str) {
@@ -3752,6 +3789,7 @@ function calOpen() {
   calViewFor(to);
   calSyncState(); calSyncInputs(); calShowErr("");
   calRender();
+  calLoadFirstDates();
 }
 // Two months on screen: put `d`'s month on the right (never past the current month).
 function calViewFor(d, side) {
@@ -3793,7 +3831,7 @@ function calRender() {
   else if (cal.mode === "years") body.innerHTML = calYearsHtml();
   else {
     const max = calMonthStart(calToday0()), right = calAddMonths(cal.view, 1);
-    body.innerHTML = '<div class="cal-months">' + calMonthHtml(cal.view, true, cal.view > calMonthStart(CAL_MIN), false) +
+    body.innerHTML = '<div class="cal-months">' + calMonthHtml(cal.view, true, cal.view > calMonthStart(calMin()), false) +
       calMonthHtml(right, false, false, right < max) + "</div>";
     calPaint();
   }
@@ -3848,13 +3886,13 @@ function calPaint() {
 function calMonthsHtml() {
   const y = cal.yearPage || cal.view.getFullYear(), max = calMonthStart(calToday0());
   let h = '<div class="cal-single-head">' +
-    '<button type="button" class="cal-nav" data-yearstep="-1" aria-label="Previous year"' + (y > CAL_MIN.getFullYear() ? "" : " disabled") + ">\u2039</button>" +
+    '<button type="button" class="cal-nav" data-yearstep="-1" aria-label="Previous year"' + (y > calMin().getFullYear() ? "" : " disabled") + ">\u2039</button>" +
     '<button type="button" class="cal-title" data-zoom="years" style="justify-self:center" title="Jump to another year">' + y + ' <span class="chev">\u25be</span></button>' +
     '<button type="button" class="cal-nav" data-yearstep="1" aria-label="Next year"' + (y < max.getFullYear() ? "" : " disabled") + ">\u203a</button></div>" +
     '<div class="cal-pickgrid">';
   for (let m = 0; m < 12; m++) {
     const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
-    const off = first > max || last < CAL_MIN;
+    const off = first > max || last < calMin();
     const cur = calSameMonth(first, cal.view) || calSameMonth(first, calAddMonths(cal.view, 1));
     const inR = cal.start && cal.end && first <= cal.end && last >= cal.start;
     h += '<button type="button" class="cal-pick' + (cur ? " current" : "") + (inR ? " has-range" : "") + '" data-month="' + m + '"' + (off ? " disabled" : "") + ">" + CAL_MONTHS[m] + "</button>";
@@ -3862,7 +3900,7 @@ function calMonthsHtml() {
   return h + "</div>";
 }
 function calYearsHtml() {
-  const maxY = calToday0().getFullYear(), minY = CAL_MIN.getFullYear();
+  const maxY = calToday0().getFullYear(), minY = calMin().getFullYear();
   // Pages of 12 years ending at this year (2015–2026, 2003–2014, …), so the first page is all usable.
   const pageStart = maxY - 11 - 12 * Math.floor((maxY - cal.yearPage) / 12);
   let h = '<div class="cal-single-head">' +
@@ -3886,7 +3924,6 @@ function calPickDay(d) {
   }
   calSyncState(); calSyncInputs(); calShowErr(""); calPaint(); calHint();
 }
-function calGoToday() { cal.mode = "days"; calViewFor(calToday0()); calRender(); }
 function calApply() {
   // A typed date that hasn't been committed yet (no blur) still counts.
   if (!calCommitInput("from", true) || !calCommitInput("to", true)) return;
@@ -3909,7 +3946,7 @@ function calCommitInput(which, quiet) {
   const d = calParse(raw);
   if (!d) { el.classList.add("bad"); calShowErr("\u201c" + raw + "\u201d isn\u2019t a date AdCanary recognises \u2014 try DD/MM/YYYY, e.g. 01/03/2025."); return false; }
   if (d > calToday0()) { el.classList.add("bad"); calShowErr("Dates can\u2019t be in the future."); return false; }
-  if (d < CAL_MIN) { el.classList.add("bad"); calShowErr("Google Ads has no data before 2000."); return false; }
+  if (d < calMin()) { el.classList.add("bad"); calShowErr(calKnownMin() ? "This account\u2019s first impression was on " + calFmt(calMin()) + " \u2014 pick a date from then on." : "Google Ads has no data before 2000."); return false; }
   // A new start after the current end starts a fresh one-day range; an end typed before the start swaps them.
   if (which === "from") { cal.start = d; if (!cal.end || cal.end < d) cal.end = d; } else { cal.end = d; if (!cal.start) cal.start = d; }
   if (cal.start > cal.end) [cal.start, cal.end] = [cal.end, cal.start];
@@ -3936,7 +3973,7 @@ function calCommitInput(which, quiet) {
     if (t.dataset.zoom === "months") { cal.mode = "months"; cal.yearPage = +t.dataset.year || cal.view.getFullYear(); calRender(); body.querySelector(".cal-pick.current, .cal-pick:not(:disabled)")?.focus(); return; }
     if (t.dataset.zoom === "years") { cal.mode = "years"; calRender(); body.querySelector(".cal-pick.current, .cal-pick:not(:disabled)")?.focus(); return; }
     if (t.dataset.yearstep) { cal.yearPage += +t.dataset.yearstep; calRender(); return; }
-    if (t.dataset.pagestep) { cal.yearPage += 12 * +t.dataset.pagestep; const maxY = calToday0().getFullYear(); cal.yearPage = Math.max(CAL_MIN.getFullYear(), Math.min(maxY, cal.yearPage)); calRender(); return; }
+    if (t.dataset.pagestep) { cal.yearPage += 12 * +t.dataset.pagestep; const maxY = calToday0().getFullYear(); cal.yearPage = Math.max(calMin().getFullYear(), Math.min(maxY, cal.yearPage)); calRender(); return; }
     if (t.dataset.month != null && t.dataset.month !== "") {
       const first = new Date(cal.yearPage, +t.dataset.month, 1);
       cal.mode = "days"; calViewFor(first, "left");
@@ -3963,7 +4000,7 @@ function calCommitInput(which, quiet) {
     else return;
     e.preventDefault();
     if (d > calToday0()) d = calToday0();
-    if (d < CAL_MIN) d = new Date(CAL_MIN);
+    if (d < calMin()) d = new Date(calMin());
     if (cal.phase === "end") { cal.hover = d; }
     const k = calKey(d);
     if (!calSameMonth(d, cal.view) && !calSameMonth(d, calAddMonths(cal.view, 1))) { calViewFor(d, d < cal.view ? "left" : "right"); cal.focus = k; calRender(); }
