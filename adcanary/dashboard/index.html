@@ -304,8 +304,14 @@
   .rep-ann-panel.collapsed .hd button svg { transform: rotate(180deg); }
   .rep-ann-panel.collapsed .rep-ann-item { display: none; }
   .rep-ann-badge { flex: none; display: inline-block; vertical-align: middle; }
-  .rep-ann-item { display: grid; grid-template-columns: 16px 82px 1fr auto; gap: 8px; align-items: start; padding: 6px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
-  .rep-ann-item:first-of-type { border-top: 0; }
+  .rep-ann-item { display: grid; grid-template-columns: minmax(150px, 210px) 16px 1fr auto; gap: 10px; align-items: start; padding: 7px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
+  .rep-ann-item .u { display: flex; flex-direction: column; min-width: 0; }
+  .rep-ann-item .usr { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rep-ann-item .u .d { font-size: 12px; }
+  .rep-ann-cols { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); padding: 4px 0; }
+  @media (max-width: 640px) { .rep-ann-item { grid-template-columns: 16px 1fr auto; } .rep-ann-item .u { grid-column: 1 / -1; flex-direction: row; gap: 8px; } .rep-ann-cols { display: none; } }
+  .rep-ann-item:first-of-type, .rep-ann-cols + .rep-ann-item { border-top: 0; }
+  .rep-ann-cols { border-bottom: 1px solid var(--line-soft); }
   .rep-ann-item .sw { width: 16px; height: 16px; margin-top: 1px; display: inline-flex; }
   .rep-ann-item .d { color: var(--muted); font-variant-numeric: tabular-nums; }
   .rep-ann-item .what { color: var(--ink); }
@@ -5159,12 +5165,12 @@ async function exportReportingPdf() {
     doc.setFont("helvetica", "normal");
     const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
     doc.autoTable({
-      head: [["Date", "Type", "Campaign", "Change", "By"]],
-      body: ann.map(it => [fmtAnnDate(it.date), REP_ANN_TYPES[it.kind].short, repAnnWhere(it), repAnnText(it).replace(/\u2192/g, "->"), repAnnWho(it)]),
+      head: [["User / Date & Time", "Type", "Campaign", "Change"]],
+      body: ann.map(it => [repAnnUser(it) + "\n" + repAnnWhen(it), REP_ANN_TYPES[it.kind].short, repAnnWhere(it), repAnnText(it).replace(/\u2192/g, "->")]),
       startY: y + 10, margin: { left: M, right: M },
       styles: { fontSize: 7.5, cellPadding: 3, overflow: "linebreak" },
       headStyles: { fillColor: [71, 85, 105], textColor: 255, fontSize: 7.5 },
-      columnStyles: { 0: { cellWidth: 62 }, 1: { cellWidth: 48 }, 4: { cellWidth: 120 } },
+      columnStyles: { 0: { cellWidth: 125 }, 1: { cellWidth: 48 } },
       didParseCell: d => { if (d.section === "body" && d.column.index === 1) d.cell.styles.textColor = hexRgb(REP_ANN_TYPES[ann[d.row.index].kind].color); },
     });
     y = doc.lastAutoTable.finalY + 16;
@@ -5530,6 +5536,17 @@ function repAnnWhere(it) {
   const names = (it.campaigns || []).map(nameOf).filter(Boolean);
   return acct + (names.length > 3 ? names.slice(0, 3).join(", ") + " +" + (names.length - 3) + " more" : names.join(", ") || "Campaign");
 }
+// "User / Date & Time" column, as in Google Ads' change history: who made the change, then when.
+function repAnnUser(it) {
+  if (it.kind === "note") return "Note";
+  if (it.source === "Daily check") return "AdCanary daily check";
+  return it.user || it.source || "Unknown";
+}
+function repAnnWhen(it) {
+  const d = fmtAnnDate(it.date);
+  const t = /^\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2}:\d{2})/.exec(String(it.ts || ""));
+  return t ? d + ", " + t[1] : d;
+}
 function repAnnWho(it) { return it.kind === "note" ? "Note" : it.source === "Daily check" ? "Spotted by AdCanary\u2019s daily check" : (it.user || it.source || ""); }
 
 function repAnnTip(e, i) {
@@ -5585,9 +5602,11 @@ function renderRepAnnPanel(i) {
   el.innerHTML = '<div class="hd" onclick="toggleRepAnnPanel()"><span>' + escapeHtml((repAnnBars[i] ? repAnnBars[i].label : "") + " \u00b7 " + items.length + " change" + (items.length === 1 ? "" : "s")) + "</span>" +
     '<button type="button" title="' + t + '" aria-label="' + t + '" aria-expanded="' + !repAnn.collapsed + '" onclick="event.stopPropagation(); toggleRepAnnPanel()">' +
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button></div>' +
-    items.map(it => '<div class="rep-ann-item"><span class="sw">' + repAnnBadge(it.kind, repAnnIconKey(it), 16) + "</span>" +
-      '<span class="d">' + escapeHtml(fmtAnnDate(it.date)) + "</span>" +
-      '<span><span class="what">' + escapeHtml(repAnnText(it)).replace(/\n/g, "<br>") + '</span><br><span class="who">' + escapeHtml(repAnnWhere(it)) + (repAnnWho(it) ? " \u00b7 " + escapeHtml(repAnnWho(it)) : "") + "</span></span>" +
+    '<div class="rep-ann-item rep-ann-cols"><span>User / Date &amp; Time</span><span style="grid-column: 2 / 4">Change</span></div>' +
+    items.map(it => '<div class="rep-ann-item">' +
+      '<span class="u"><span class="usr" title="' + escapeHtml(repAnnUser(it)) + '">' + escapeHtml(repAnnUser(it)) + '</span><span class="d">' + escapeHtml(repAnnWhen(it)) + "</span></span>" +
+      '<span class="sw">' + repAnnBadge(it.kind, repAnnIconKey(it), 16) + "</span>" +
+      '<span><span class="what">' + escapeHtml(repAnnText(it)).replace(/\n/g, "<br>") + '</span><br><span class="who">' + escapeHtml(repAnnWhere(it)) + "</span></span>" +
       (it.kind === "note" ? '<button class="del" onclick="deleteRepNote(\'' + escapeHtml(it.accountId) + "','" + escapeHtml(it.id) + '\')">Delete</button>' : "<span></span>") + "</div>").join("");
 }
 
