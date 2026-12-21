@@ -5244,13 +5244,18 @@ function renderRepChartSvg(bars, metric, metric2) {
   // series' labels, no text straddling a bar's top edge, and text that sits on a bar is recoloured.
   let labels = "";
   if (repShowLabels) {
-    const TXT = 12, GAP = 18;
-    const textW = str => String(str).length * 6.6;
-    // Label every bar unless neighbouring labels would overlap; only then thin them out.
-    // (Previously this reused the x-axis step, which hid every other label past 16 bars.)
-    let widest = 0;
-    bars.forEach(b => series.forEach(sr => { const v = sr.val(b); if (v != null) widest = Math.max(widest, textW(repShow(sr === series[0] ? metric : metric2, v))); }));
-    const labelStep = Math.max(1, Math.ceil((widest + 4) / slot));
+    // Label every bar. When labels would overlap, first shrink the text (12px → 11 → 10 → 9),
+    // and only if even 9px is too wide thin them out to every 2nd / 3rd bar.
+    const charW = c => /[.,:'\s]/.test(c) ? 0.3 : /[1]/.test(c) ? 0.5 : 0.6; // rough glyph widths, in em
+    const emW = str => [...String(str)].reduce((a, c) => a + charW(c), 0);
+    let widestEm = 0;
+    bars.forEach(b => series.forEach(sr => { const v = sr.val(b); if (v != null) widestEm = Math.max(widestEm, emW(repShow(sr === series[0] ? metric : metric2, v))); }));
+    let fs = 12;
+    while (fs > 9 && widestEm * fs + 3 > slot) fs--;
+    const TXT = fs, GAP = Math.round(fs * 1.5);
+    const textW = str => emW(str) * fs;
+    const labelStep = Math.max(1, Math.ceil((widestEm * fs + 3) / slot));
+    const fsAttr = fs === 12 ? "" : ' style="font-size:' + fs + 'px"';
     bars.forEach((b, i) => {
       if (i % labelStep !== 0) return;
       const L = series.map(sr => {
@@ -5287,7 +5292,7 @@ function renderRepChartSvg(bars, metric, metric2) {
         if (!lab) return;
         const on = under(lab, lab.base);
         const cls = on ? (on.n === 1 ? " on-bar" + (lab.sr.n === 2 ? " l2" : "") : " on-bar2") : (lab.sr.n === 2 ? " rep-datalabel2" : "");
-        labels += '<text x="' + lab.x.toFixed(1) + '" y="' + lab.base.toFixed(1) + '" text-anchor="middle" class="rep-datalabel' + cls + (lab.full ? " has-full" : "") + '">' + lab.text +
+        labels += '<text x="' + lab.x.toFixed(1) + '" y="' + lab.base.toFixed(1) + '" text-anchor="middle" class="rep-datalabel' + cls + (lab.full ? " has-full" : "") + '"' + fsAttr + ">" + lab.text +
           (lab.full ? "<title>" + lab.full + "</title>" : "") + "</text>";
       });
     });
