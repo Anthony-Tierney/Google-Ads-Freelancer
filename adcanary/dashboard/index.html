@@ -316,6 +316,8 @@
   .rep-ann-item .d { color: var(--muted); font-variant-numeric: tabular-nums; }
   .rep-ann-item .what { color: var(--ink); }
   .rep-ann-item .who { color: var(--muted); font-size: 12px; }
+  .rep-ann-item .camp { display: block; color: var(--ink); font-size: 12.5px; margin-bottom: 2px; }
+  .rep-ann-item .camp strong { font-weight: 600; }
   .rep-ann-item .del { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 12px; text-decoration: underline; }
   .rep-hover-col { fill: transparent; cursor: default; }
   .rep-hover-col:hover { fill: var(--ink); fill-opacity: .05; }
@@ -5480,8 +5482,10 @@ function repAnnVisible() {
   repAnn.changes.forEach(c => {
     if (!repAnnShow[c.kind] || (pick && !(c.campaigns || []).some(isPicked))) return;
     if (c.kind !== "landing") { out.push(c); return; }
-    // One URL change often touches many ads at once — show it as one entry.
-    const k = [c.accountId, c.date, c.label, (c.campaigns || []).map(x => x.id).join("+"), c.from || "", c.to || "", c.scope || ""].join("|");
+    if (c.from && c.to && repPageUrl(c.from) === repPageUrl(c.to)) return; // only the tracking changed: same page
+    // One URL change often touches many ads at once — show it as one entry (same page = same entry,
+    // whatever the tracking parameters).
+    const k = [c.accountId, c.date, c.label, (c.campaigns || []).map(x => x.id).join("+"), repPageUrl(c.from), repPageUrl(c.to), c.scope || ""].join("|");
     const g = groups.get(k);
     if (g) { g.count++; if (c.adGroup) g.adGroups.add(c.adGroup); return; }
     const item = Object.assign({}, c, { count: 1, adGroups: new Set(c.adGroup ? [c.adGroup] : []) });
@@ -5519,8 +5523,27 @@ function repAnnText(it) {
   return it.label + scope + ": " + (it.from == null ? "" : f(it.from) + " \u2192 ") + f(it.to) + pct;
 }
 // URLs for display: drop the protocol and "www.", keep the path, shorten very long ones in the middle.
+// The page itself, without tracking parameters (utm_*, gclid …) or #fragment — same rule as the
+// server's normUrl, so "Landing page is:" shows the page and the full URL is on hover.
+const REP_TRACKING_PARAM = /^(utm_[a-z_]+|gclid|gbraid|wbraid|gclsrc|dclid|fbclid|msclkid|mc_cid|mc_eid|_ga|_gl)$/i;
+function repPageUrl(u) {
+  let s = String(u || "").trim().replace(/#.*$/, "");
+  const q = s.indexOf("?");
+  if (q >= 0) {
+    const kept = s.slice(q + 1).split("&").filter(kv => { let k = kv.split("=")[0]; try { k = decodeURIComponent(k); } catch {} return kv && !REP_TRACKING_PARAM.test(k); });
+    s = s.slice(0, q) + (kept.length ? "?" + kept.join("&") : "");
+  }
+  return s.replace(/^(https?:\/\/[^/?#]+)/i, m => m.toLowerCase()).replace(/\/+(?=$|[?#])/, "");
+}
+function repAnnFullUrls(it) {
+  if (it.kind !== "landing") return "";
+  const parts = [];
+  if (it.from && it.from !== repPageUrl(it.from)) parts.push("Was: " + it.from);
+  if (it.to && it.to !== repPageUrl(it.to)) parts.push("Is: " + it.to);
+  return parts.join("\n");
+}
 function repShortUrl(u) {
-  let s = String(u || "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
+  let s = repPageUrl(u).replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
   return s.length > 90 ? s.slice(0, 55) + "\u2026" + s.slice(-30) : s;
 }
 function repAnnWhere(it) {
@@ -5546,6 +5569,14 @@ function repAnnWhen(it) {
   const d = fmtAnnDate(it.date);
   const t = /^\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2}:\d{2})/.exec(String(it.ts || ""));
   return t ? d + ", " + t[1] : d;
+}
+// Change list: the campaign in bold on the first line; anything after it (account prefix aside),
+// such as " › Ad group" or " · 5 ad groups", stays regular weight.
+function repAnnWhereHtml(it) {
+  const w = repAnnWhere(it);
+  if (!w) return "";
+  const m = /^(.*?)( \u203a .*| \u00b7 \d+ ad groups?)?$/.exec(w);
+  return '<span class="camp"><strong>' + escapeHtml(m ? m[1] : w) + "</strong>" + escapeHtml(m && m[2] ? m[2] : "") + "</span>";
 }
 function repAnnWho(it) { return it.kind === "note" ? "Note" : it.source === "Daily check" ? "Spotted by AdCanary\u2019s daily check" : (it.user || it.source || ""); }
 
@@ -5606,7 +5637,7 @@ function renderRepAnnPanel(i) {
     items.map(it => '<div class="rep-ann-item">' +
       '<span class="u"><span class="usr" title="' + escapeHtml(repAnnUser(it)) + '">' + escapeHtml(repAnnUser(it)) + '</span><span class="d">' + escapeHtml(repAnnWhen(it)) + "</span></span>" +
       '<span class="sw">' + repAnnBadge(it.kind, repAnnIconKey(it), 16) + "</span>" +
-      '<span><span class="what">' + escapeHtml(repAnnText(it)).replace(/\n/g, "<br>") + '</span><br><span class="who">' + escapeHtml(repAnnWhere(it)) + "</span></span>" +
+      '<span>' + repAnnWhereHtml(it) + '<span class="what"' + (repAnnFullUrls(it) ? ' title="' + escapeHtml(repAnnFullUrls(it)) + '"' : "") + ">" + escapeHtml(repAnnText(it)).replace(/\n/g, "<br>") + "</span></span>" +
       (it.kind === "note" ? '<button class="del" onclick="deleteRepNote(\'' + escapeHtml(it.accountId) + "','" + escapeHtml(it.id) + '\')">Delete</button>' : "<span></span>") + "</div>").join("");
 }
 
