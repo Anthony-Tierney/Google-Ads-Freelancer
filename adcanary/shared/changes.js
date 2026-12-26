@@ -46,7 +46,23 @@ const SOURCE_NAMES = {
 const idOf = (rn) => String(rn || "").split("/").pop();
 const micros = (v) => (v == null || v === "" ? null : Number(v) / 1e6);
 // Compare URLs loosely: case-insensitive host, no trailing slash.
-export const normUrl = (u) => String(u || "").trim().replace(/^(https?:\/\/[^/?#]+)/i, (m) => m.toLowerCase()).replace(/\/+(?=$|[?#])/, "");
+// The page a URL lands on, for comparing landing pages: lower-case host, no trailing slash, no
+// #fragment and no tracking parameters (utm_*, gclid and friends). Two ads pointing at the same page
+// with different utm_term values are the same landing page. Other query parameters are kept,
+// since they can change which page is shown.
+const TRACKING_PARAM = /^(utm_[a-z_]+|gclid|gbraid|wbraid|gclsrc|dclid|fbclid|msclkid|mc_cid|mc_eid|_ga|_gl)$/i;
+export const normUrl = (u) => {
+  let s = String(u || "").trim().replace(/#.*$/, "");
+  const q = s.indexOf("?");
+  if (q >= 0) {
+    const kept = s.slice(q + 1).split("&").filter((kv) => kv && !TRACKING_PARAM.test(decodeURIComponentSafe(kv.split("=")[0])));
+    s = s.slice(0, q) + (kept.length ? "?" + kept.join("&") : "");
+  }
+  return s.replace(/^(https?:\/\/[^/?#]+)/i, (m) => m.toLowerCase()).replace(/\/+(?=$|[?#])/, "");
+};
+function decodeURIComponentSafe(x) { try { return decodeURIComponent(x); } catch { return x; } }
+// A landing page "change" whose old and new URLs are the same page (only tracking differs) isn't one.
+export const isTrackingOnlyChange = (e) => e && e.type === "landing" && e.from && e.to && normUrl(e.from) === normUrl(e.to);
 const fieldsOf = (cf) => String(cf || "").split(",").map((f) => f.trim().replace(/_([a-z])/g, (m, c) => c.toUpperCase())).filter(Boolean);
 
 function strategyOf(c) {
@@ -311,7 +327,7 @@ export async function snapshotLandingPages(env, search, cid, log) {
   const camps = new Set([...Object.keys(prev.map), ...urls.keys()]);
   for (const camp of camps) {
     if (camp !== "account" && !names.has(camp)) continue; // campaign removed: its URLs going isn't a landing page change
-    const before = new Map(prev.map[camp] || []), now = urls.get(camp) || new Map();
+    const before = new Map((prev.map[camp] || []).map(([u, raw]) => [normUrl(raw || u), raw || u])), now = urls.get(camp) || new Map();
     const campaigns = camp === "account" ? [] : [{ id: camp, name: names.get(camp) || "" }];
     const scope = camp === "account" ? "account-level sitelinks" : "";
     for (const [u, raw] of now) if (!before.has(u) && !known.has("+" + camp + "|" + u))
