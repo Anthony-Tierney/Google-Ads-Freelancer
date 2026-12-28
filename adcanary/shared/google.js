@@ -41,6 +41,16 @@ export async function getRefreshToken(context) {
   return await env.SESSIONS.get(`session:${match[1]}`);
 }
 
+// The signed-in person's stable Google user ID, or null (not signed in, or a session from before
+// AdCanary asked for it — they need to sign in again once).
+export async function getUserId(context) {
+  const { request, env } = context;
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(/(?:^|;\s*)session=([^;]+)/);
+  if (!match) return null;
+  return await env.SESSIONS.get(`sessuser:${match[1]}`);
+}
+
 // HTTP statuses worth retrying (rate limit + transient server errors).
 const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
