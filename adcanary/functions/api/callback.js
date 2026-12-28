@@ -39,6 +39,14 @@ export async function onRequestGet(context) {
     expirationTtl: ttl,
   });
 
+  // Who signed in: Google's stable user ID ("sub") from the ID token, kept with the session so
+  // settings can be synced per person (/api/prefs). The token came straight from Google's token
+  // endpoint over HTTPS with our client secret, so its contents can be read without re-verifying.
+  const user = idTokenUser(tokens.id_token);
+  if (user && user.sub) {
+    await env.SESSIONS.put(`sessuser:${sessionId}`, user.sub, { expirationTtl: ttl });
+  }
+
   // Also keep a copy under a fixed key (no expiry) so the scheduled Slack digest
   // can authenticate headless. Google only returns a refresh_token on first consent,
   // so only overwrite when we actually got one.
@@ -50,8 +58,18 @@ export async function onRequestGet(context) {
   return new Response(null, {
     status: 302,
     headers: {
-      Location: "/dashboard",
+      Location: "/",
       "Set-Cookie": `session=${sessionId}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${ttl}`,
     },
   });
+}
+
+// The payload of a Google ID token (a JWT): { sub, email, ... }, or null.
+function idTokenUser(idToken) {
+  try {
+    const part = String(idToken || "").split(".")[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((part.length + 3) % 4);
+    return JSON.parse(atob(b64));
+  } catch { return null; }
 }
