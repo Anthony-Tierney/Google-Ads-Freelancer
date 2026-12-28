@@ -7,6 +7,7 @@ export async function onRequestGet(context) {
 
   if (match) {
     try { await env.SESSIONS.delete(`session:${match[1]}`); } catch {}
+    try { await env.SESSIONS.delete(`sessuser:${match[1]}`); } catch {}
   }
 
   return new Response(null, {
