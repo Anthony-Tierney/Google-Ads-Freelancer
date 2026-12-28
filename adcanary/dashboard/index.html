@@ -276,7 +276,16 @@
   .rep-tool-btn.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
   .rep-dot { fill: var(--accent); }
   /* Annotations (account changes + notes) */
-  .rep-ann-wrap { position: relative; }
+  .rep-ann-wrap { position: relative; display: inline-flex; }
+  .rep-ann-wrap .rep-ann-toggle { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .rep-ann-wrap .rep-ann-opt { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; padding: 5px 5px; }
+  .rep-ann-wrap .rep-ann-opt svg { width: 12px; height: 12px; }
+  .rep-ann-wrap .rep-ann-toggle.on + .rep-ann-opt { border-color: var(--accent); border-left: 1px solid var(--accent); margin-left: -1px; color: var(--accent); }
+  .rep-ann-group { padding: 2px 0 6px; border-radius: 8px; transition: background-color .6s ease; }
+  .rep-ann-group .gh { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); padding: 8px 0 2px; }
+  .rep-ann-group.hl { background: var(--accent-soft); }
+  .rep-ann-group .rep-ann-item:first-of-type { border-top: 0; }
+  .rep-ann-empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
   .rep-ann-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(15,23,42,.14); padding: 12px; font-size: 13px; }
   .rep-ann-pop h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
   .rep-ann-pop .row { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
@@ -1452,7 +1461,7 @@
               <div class="rep-chart-title" id="repChartTitle">Cost</div>
               <div class="rep-chart-tools">
                 <div class="rep-ann-wrap">
-                  <button id="repAnnBtn" class="rep-tool-btn" title="Annotations: budget, bidding and status changes, and notes" onclick="toggleRepAnnPop(event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg></button>
+                  <button id="repAnnBtn" class="rep-tool-btn rep-ann-toggle" title="Show or hide changes: markers on the graph and the change history beside it" aria-pressed="true" onclick="toggleRepAnnOn(event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg></button><button id="repAnnOptBtn" class="rep-tool-btn rep-ann-opt" title="Choose which changes to show, or add a note" aria-label="Change options" onclick="toggleRepAnnPop(event)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg></button>
                   <div id="repAnnPop" class="rep-ann-pop" hidden onclick="event.stopPropagation()"></div>
                 </div>
                 <button id="repLabelsBtn" class="rep-tool-btn" title="Show data labels" onclick="toggleRepLabels()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><line x1="7" y1="7" x2="7" y2="7"/></svg></button>
@@ -5285,16 +5294,9 @@ function renderReportingChart() {
     : name(metric);
   document.getElementById("repChartBody").innerHTML = renderRepChartSvg(bars, metric, metric2);
   renderRepAnnLegend();
-  // Re-sync the open list with what's on the graph now (filters, granularity or data may have changed).
-  // After a page refresh: reopen the list that was open, once this account's annotations are in.
-  const r = repAnn.restore;
-  if (r && !repAnn.openKey && repAnn.key && !repAnn.loading) {
-    repAnn.restore = null;
-    if (r.account === GLOBAL_ACCOUNT && (r.campaign || "") === (getCampPickerValue() || "") && repAnnBars.some(b => repGranularity + "|" + b.sortKey === r.key)) {
-      repAnn.openKey = r.key; repAnn.collapsed = !!r.collapsed;
-    } else saveRepAnnOpen(); // that marker isn't here any more: forget it
-  }
-  const oi = repAnn.openKey ? repAnnBars.findIndex(b => repGranularity + "|" + b.sortKey === repAnn.openKey) : -1;
+  // The change history beside the graph (when the annotations button is on), redrawn to match the
+  // graph; a period whose marker was just clicked stays highlighted for a moment.
+  const oi = repAnn.openIdx != null && repAnn.openKey ? repAnnBars.findIndex(b => repGranularity + "|" + b.sortKey === repAnn.openKey) : -1;
   renderRepAnnPanel(oi >= 0 ? oi : null);
 }
 
@@ -5649,11 +5651,21 @@ function repAnnBadge(kind, iconKey, size) {
     '<g transform="translate(5.4 5.4) scale(.55)" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">' + REP_ANN_ICONS[iconKey || (kind === "status" ? "paused" : kind)] + "</g></svg>";
 }
 let repAnnShow = { budget: true, bidding: true, status: true, landing: true, note: true };
-try { const p = uiGet("reporting"); if (p && p.annShow) repAnnShow = Object.assign(repAnnShow, p.annShow); } catch {}
+// The annotations button: on (default) = markers on the graph + the change history beside it.
+let repAnnOn = true;
+try { const p = uiGet("reporting"); if (p && p.annShow) repAnnShow = Object.assign(repAnnShow, p.annShow); if (p && typeof p.annOn === "boolean") repAnnOn = p.annOn; } catch {}
+function toggleRepAnnOn(e) {
+  if (e) e.stopPropagation();
+  closeAllMenus();
+  repAnnOn = !repAnnOn;
+  uiSave("reporting", { annOn: repAnnOn });
+  if (repAnnOn && Object.values(repAnnShow).every(v => !v)) { Object.keys(repAnnShow).forEach(k => repAnnShow[k] = true); uiSave("reporting", { annShow: repAnnShow }); }
+  renderReportingChart();
+}
 const repAnn = { key: null, changes: [], notes: [], historyFrom: null, warning: "", loading: false, openIdx: null, openKey: null, token: 0, collapsed: false, restore: null };
 // The open change list (and whether it's collapsed) is remembered, so a page refresh reopens it.
 // Saved per account + campaign; reopened once the annotations have loaded, if that marker is still on the graph.
-try { const p = uiGet("reporting"); if (p && p.annOpen && p.annOpen.key) repAnn.restore = p.annOpen; } catch {}
+// (The change history now shows whenever annotations are on, so there's no open list to restore.)
 function saveRepAnnOpen() {
   uiSave("reporting", { annOpen: repAnn.openKey ? { key: repAnn.openKey, collapsed: !!repAnn.collapsed, account: GLOBAL_ACCOUNT, campaign: getCampPickerValue() || "" } : null });
 }
@@ -5710,6 +5722,7 @@ function repPickedCampaignId(pick) {
   return c && c.id != null ? String(c.id) : null;
 }
 function repAnnVisible() {
+  if (!repAnnOn) return [];
   const pick = getCampPickerValue(), pickId = repPickedCampaignId(pick);
   const isPicked = x => (pickId && String(x.id) === pickId) || x.name === pick;
   const out = [], groups = new Map();
@@ -5825,7 +5838,7 @@ function repAnnTip(e, i) {
   } else {
     const when = (repGranularity === "day" ? "on " : repGranularity === "week" ? "in the week of " : "in ") + (repAnnBars[i] ? repAnnBars[i].label : "this period");
     tip.innerHTML = '<div class="t-what">' + items.length + " changes " + escapeHtml(when) + "</div>" +
-      '<div class="t-more">Click here to see list of changes</div>';
+      '<div class="t-more">Click to see these changes in the list</div>';
   }
   tip.hidden = false;
   // Always to the LEFT of the marker circle, vertically centred on it.
@@ -5838,21 +5851,15 @@ function repAnnTip(e, i) {
   tip.style.top = Math.max(0, top) + "px";
 }
 
+// Clicking a marker scrolls the change history to that period's changes and highlights them.
 function openRepAnnPanel(i) {
-  const key = repAnnBars[i] ? repGranularity + "|" + repAnnBars[i].sortKey : null;
-  repAnn.openKey = repAnn.openKey === key ? null : key;
+  repAnn.openKey = repAnnBars[i] ? repGranularity + "|" + repAnnBars[i].sortKey : null;
   repAnn.openIdx = repAnn.openKey ? i : null;
-  repAnn.collapsed = false; // a newly opened marker always shows its list
   repAnn.restore = null;
-  renderRepAnnPanel(repAnn.openIdx);
+  renderRepAnnPanel(repAnn.openIdx, true);
   saveRepAnnOpen();
 }
-// The chevron on the list closes it (it slides back out and the graph widens again).
-function toggleRepAnnPanel() {
-  repAnn.collapsed = false;
-  renderRepAnnPanel(null);
-  saveRepAnnOpen();
-}
+
 // Slide the side column in or out. Closing keeps the content until the slide has finished.
 // Once a slide finishes, the graph is redrawn for its new width (see repChartW).
 function setRepAnnSide(open) {
@@ -5874,30 +5881,48 @@ function setRepAnnSide(open) {
     setRepAnnSide.t = setTimeout(() => { if (!split.classList.contains("side-open")) { el.hidden = true; el.innerHTML = ""; } }, 380);
   } else { el.hidden = true; el.innerHTML = ""; }
 }
-function renderRepAnnPanel(i) {
+function repAnnItemHtml(it) {
+  return '<div class="rep-ann-item">' +
+    '<span class="u"><span class="usr" title="' + escapeHtml(repAnnUser(it)) + '">' + escapeHtml(repAnnUser(it)) + '</span><span class="d">' + escapeHtml(repAnnWhen(it)) + "</span></span>" +
+    '<span class="sw">' + repAnnBadge(it.kind, repAnnIconKey(it), 16) + "</span>" +
+    '<span>' + repAnnWhereHtml(it) + '<span class="what"' + (repAnnFullUrls(it) ? ' title="' + escapeHtml(repAnnFullUrls(it)) + '"' : "") + ">" + escapeHtml(repAnnText(it)).replace(/\n/g, "<br>") + "</span></span>" +
+    (it.kind === "note" ? '<button class="del" onclick="deleteRepNote(\'' + escapeHtml(it.accountId) + "','" + escapeHtml(it.id) + '\')">Delete</button>' : "<span></span>") + "</div>";
+}
+// The change history beside the graph, shown whenever the annotations button is on: every change
+// in the date range, grouped by the graph's periods, newest first. `focus` = a period to highlight
+// (its marker was clicked); `scroll` = bring it into view.
+function renderRepAnnPanel(focus, scroll) {
   const el = document.getElementById("repAnnPanel");
-  const items = i == null ? [] : (repAnnBuckets[i] || []);
-  if (!items.length) { setRepAnnSide(false); repAnn.openIdx = null; repAnn.openKey = null; return; }
-  repAnn.openIdx = i;
-  repAnn.collapsed = false;
-  el.classList.remove("collapsed");
-  el.innerHTML = '<div class="hd"><span>' + escapeHtml((repAnnBars[i] ? repAnnBars[i].label : "") + " \u00b7 " + items.length + " change" + (items.length === 1 ? "" : "s")) + "</span>" +
-    '<button type="button" title="Close" aria-label="Close list of changes" onclick="event.stopPropagation(); toggleRepAnnPanel()">' +
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button></div>' +
-    '<div class="rep-ann-item rep-ann-cols"><span>User / Date &amp; Time</span><span style="grid-column: 2 / 4">Change</span></div>' +
-    items.map(it => '<div class="rep-ann-item">' +
-      '<span class="u"><span class="usr" title="' + escapeHtml(repAnnUser(it)) + '">' + escapeHtml(repAnnUser(it)) + '</span><span class="d">' + escapeHtml(repAnnWhen(it)) + "</span></span>" +
-      '<span class="sw">' + repAnnBadge(it.kind, repAnnIconKey(it), 16) + "</span>" +
-      '<span>' + repAnnWhereHtml(it) + '<span class="what"' + (repAnnFullUrls(it) ? ' title="' + escapeHtml(repAnnFullUrls(it)) + '"' : "") + ">" + escapeHtml(repAnnText(it)).replace(/\n/g, "<br>") + "</span></span>" +
-      (it.kind === "note" ? '<button class="del" onclick="deleteRepNote(\'' + escapeHtml(it.accountId) + "','" + escapeHtml(it.id) + '\')">Delete</button>' : "<span></span>") + "</div>").join("");
+  if (!repAnnOn || !repAnnBars.length) { setRepAnnSide(false); return; }
+  const groups = [];
+  for (let i = repAnnBuckets.length - 1; i >= 0; i--) if ((repAnnBuckets[i] || []).length) groups.push(i);
+  const total = groups.reduce((a, i) => a + repAnnBuckets[i].length, 0);
+  if (focus != null && !(repAnnBuckets[focus] || []).length) focus = null;
+  repAnn.openIdx = focus;
+  const keepTop = el.hidden ? 0 : el.scrollTop;
+  const b = repRangeBounds();
+  const hist = repAnn.historyFrom && ymd(b.start) < repAnn.historyFrom ? "Change history is available from " + fmtAnnDate(repAnn.historyFrom) + "." : "";
+  el.innerHTML = '<div class="hd"><span>Change history' + (total ? " \u00b7 " + total + " change" + (total === 1 ? "" : "s") : "") + "</span></div>" +
+    (repAnn.loading && !total ? '<div class="rep-ann-empty">Loading changes\u2026</div>'
+      : !total ? '<div class="rep-ann-empty">No changes in this date range.' + (hist ? " " + escapeHtml(hist) : "") + "</div>"
+      : groups.map(i => '<div class="rep-ann-group' + (i === focus ? " hl" : "") + '" data-gi="' + i + '">' +
+          '<div class="gh">' + escapeHtml((repAnnBars[i] ? repAnnBars[i].label : "") + " \u00b7 " + repAnnBuckets[i].length + " change" + (repAnnBuckets[i].length === 1 ? "" : "s")) + "</div>" +
+          repAnnBuckets[i].slice().reverse().map(repAnnItemHtml).join("") + "</div>").join(""));
   setRepAnnSide(true);
+  const g = focus != null ? el.querySelector('[data-gi="' + focus + '"]') : null;
+  if (scroll && g) {
+    const hd = el.querySelector(".hd");
+    el.scrollTo({ top: Math.max(0, g.offsetTop - (hd ? hd.offsetHeight : 0) - 4), behavior: "smooth" });
+    clearTimeout(renderRepAnnPanel.hl);
+    renderRepAnnPanel.hl = setTimeout(() => { const x = el.querySelector(".rep-ann-group.hl"); if (x) x.classList.remove("hl"); repAnn.openIdx = null; }, 2200);
+  } else el.scrollTop = keepTop;
 }
 
 function renderRepAnnLegend() {
   const el = document.getElementById("repAnnLegend"); if (!el) return;
   const on = Object.entries(REP_ANN_TYPES).filter(([k]) => repAnnShow[k]);
-  const btn = document.getElementById("repAnnBtn"); if (btn) btn.classList.toggle("on", on.length > 0);
-  if (!on.length) { el.innerHTML = ""; return; }
+  const btn = document.getElementById("repAnnBtn"); if (btn) { btn.classList.toggle("on", repAnnOn && on.length > 0); btn.setAttribute("aria-pressed", String(repAnnOn)); }
+  if (!repAnnOn || !on.length) { el.innerHTML = ""; return; }
   const count = repAnnBuckets.reduce((a, l) => a + l.length, 0);
   const b = repRangeBounds();
   const histNote = repAnn.historyFrom && ymd(b.start) < repAnn.historyFrom
