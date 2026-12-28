@@ -395,6 +395,18 @@
   .topbar-account select { min-width: 230px; }
   /* Custom campaign picker */
   .camp-picker { position: relative; }
+  .acct-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0; pointer-events: none; }
+  .acct-picker .camp-picker-btn { min-width: 240px; }
+  .acct-picker-logo { flex: none !important; display: inline-flex; }
+  .acct-picker-logo .acc-logo-wrap, .acct-item .acc-logo-wrap { margin-right: 0; }
+  .acct-picker-logo:empty { display: none; }
+  .acct-item { display: flex !important; align-items: center; gap: 10px; }
+  .acct-item .acct-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .acct-item .acct-id { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .acct-item.kb { background: var(--line-soft); }
+  .acct-all-icon { width: 22px; height: 22px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+  .acct-picker-empty { padding: 10px 14px; color: var(--muted); font-size: 13px; }
+  .acc-camp-count { color: var(--faint); font-size: 11.5px; margin-left: 4px; white-space: nowrap; }
   .camp-picker-btn {
     display: flex; align-items: center; gap: 6px; min-width: 220px; max-width: 320px;
     padding: 7px 10px; font: inherit; font-size: 14px; color: var(--ink);
@@ -1020,8 +1032,23 @@
     <header class="topbar">
       <div class="controls-row account topbar-account" id="globalAccountWrap" hidden>
         <div>
-          <label class="field-label" for="globalAccountSelect">Account</label>
-          <select id="globalAccountSelect"></select>
+          <label class="field-label" for="acctPickerBtn">Account</label>
+          <!-- The native select keeps the value (every page reads it); the picker below is what people see. -->
+          <select id="globalAccountSelect" class="acct-native" tabindex="-1" aria-hidden="true"></select>
+          <div class="camp-picker acct-picker" id="acctPickerWrap">
+            <button class="camp-picker-btn" id="acctPickerBtn" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span id="acctPickerLogo" class="acct-picker-logo"></span>
+              <span id="acctPickerLabel">All Accounts</span>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6l4 4 4-4"/></svg>
+            </button>
+            <div class="camp-picker-pop" id="acctPickerPop" hidden>
+              <div class="camp-picker-search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                <input type="text" id="acctPickerSearch" placeholder="Search accounts…" autocomplete="off" />
+              </div>
+              <div class="camp-picker-list" id="acctPickerList" role="listbox"></div>
+            </div>
+          </div>
         </div>
         <div id="topbarCampaignWrap" hidden>
           <label class="field-label">Campaign</label>
@@ -3467,7 +3494,9 @@ const accState = {
   loaded: false,
   wired: false,
   heatmap: false,
+  allShowCampaign: false, // All accounts: split rows by campaign (Campaign column on)
 };
+try { const p = uiGet("accounts"); if (p && typeof p.allShowCampaign === "boolean") accState.allShowCampaign = p.allShowCampaign; } catch {}
 
 const auditState = { rows: [], loaded: false, columnWidths: {}, currentPage: 1, pageSize: 10 };
 
@@ -5976,6 +6005,7 @@ function showApp(accounts) {
   if (![...gsel.options].some(o => o.value === GLOBAL_ACCOUNT)) GLOBAL_ACCOUNT = "ALL";
   gsel.value = GLOBAL_ACCOUNT;
   if (!gsel.dataset.wired) { gsel.dataset.wired = "1"; gsel.addEventListener("change", () => onGlobalAccountChange(gsel.value)); }
+  initAccountPicker(gsel);
 
   const trBtn = document.getElementById("topbarRefreshBtn");
   if (!trBtn.dataset.wired) { trBtn.dataset.wired = "1"; trBtn.addEventListener("click", globalRefresh); }
@@ -6026,7 +6056,7 @@ function showApp(accounts) {
 }
 
 function closeAllMenus() {
-  ["schBreakPop", "schExportPop", "schColsPop", "ngSizePop", "ngFiltersMenu", "ngExportPop", "ngColsPop", "filtersMenu", "colsPop", "viewsPop", "comparePop", "exportPop", "accColsPop", "accViewsPop", "accExportPop", "accFiltersMenu", "accComparePop", "assetsFiltersMenu", "underspendFiltersMenu", "biddingFiltersMenu", "assetsExportPop", "usExportPop", "bidExportPop", "lpFiltersMenu", "lpExportPop", "lpColsPop", "lpViewPop", "geoFiltersMenu", "acFiltersMenu", "acViewPop", "acExportPop", "acColsPop", "campPickerPop", "cannFiltersMenu", "geoColsPop", "coFiltersMenu", "coViewPop", "coExportPop", "stFiltersMenu", "repAnnPop", "locFiltersMenu", "locColsPop", "locExportPop", "locLevelPop", "negFiltersMenu", "negViewPop", "negColsPop", "negExportPop"].forEach(id => {
+  ["acctPickerPop", "schBreakPop", "schExportPop", "schColsPop", "ngSizePop", "ngFiltersMenu", "ngExportPop", "ngColsPop", "filtersMenu", "colsPop", "viewsPop", "comparePop", "exportPop", "accColsPop", "accViewsPop", "accExportPop", "accFiltersMenu", "accComparePop", "assetsFiltersMenu", "underspendFiltersMenu", "biddingFiltersMenu", "assetsExportPop", "usExportPop", "bidExportPop", "lpFiltersMenu", "lpExportPop", "lpColsPop", "lpViewPop", "geoFiltersMenu", "acFiltersMenu", "acViewPop", "acExportPop", "acColsPop", "campPickerPop", "cannFiltersMenu", "geoColsPop", "coFiltersMenu", "coViewPop", "coExportPop", "stFiltersMenu", "repAnnPop", "locFiltersMenu", "locColsPop", "locExportPop", "locLevelPop", "negFiltersMenu", "negViewPop", "negColsPop", "negExportPop"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.hidden = true;
   });
@@ -7343,8 +7373,79 @@ function logoHtml(accountId, name) {
   return '<span class="acc-logo-wrap">' + fallback + img + "</span>";
 }
 
+// ---- Account selector with logos ----
+// A custom list over the (hidden) native select: setting select.value anywhere keeps the button in
+// step, and picking an account sets the select and fires its usual "change".
+const ACCT_ALL_ICON = '<span class="acct-all-icon"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>';
+function acctOf(id) { return (ACCOUNTS || []).find(a => String(a.id) === String(id)); }
+function syncAccountPicker() {
+  const sel = document.getElementById("globalAccountSelect"), lbl = document.getElementById("acctPickerLabel"), logo = document.getElementById("acctPickerLogo");
+  if (!sel || !lbl) return;
+  const opt = sel.options[sel.selectedIndex];
+  lbl.textContent = opt ? opt.textContent : "All Accounts";
+  const a = acctOf(sel.value);
+  logo.innerHTML = sel.value === "ALL" ? ACCT_ALL_ICON : a ? logoHtml(a.id, a.name || a.formatted) : "";
+  document.getElementById("acctPickerBtn").title = lbl.textContent;
+}
+function renderAccountPickerList(q) {
+  const sel = document.getElementById("globalAccountSelect"), list = document.getElementById("acctPickerList");
+  const needle = String(q || "").trim().toLowerCase();
+  const items = [...sel.options].filter(o => !needle || o.textContent.toLowerCase().includes(needle) || o.value.includes(needle.replace(/-/g, "")));
+  list.innerHTML = items.length ? items.map(o => {
+    const a = acctOf(o.value), active = o.value === sel.value;
+    const name = o.value === "ALL" ? "All Accounts" : (a ? (a.name || a.formatted) : o.textContent);
+    return '<button type="button" role="option" aria-selected="' + active + '" class="camp-picker-item acct-item' + (active ? " active" : "") + (o.value === "ALL" ? " all-item" : "") + '" data-acct="' + escapeHtml(o.value) + '">' +
+      (o.value === "ALL" ? ACCT_ALL_ICON : logoHtml(o.value, name)) +
+      '<span class="acct-name">' + escapeHtml(name) + "</span>" + (a && a.formatted ? '<span class="acct-id">' + escapeHtml(a.formatted) + "</span>" : "") + "</button>";
+  }).join("") : '<div class="acct-picker-empty">No accounts match.</div>';
+}
+function pickAccount(id) {
+  const sel = document.getElementById("globalAccountSelect");
+  document.getElementById("acctPickerPop").hidden = true;
+  document.getElementById("acctPickerBtn").setAttribute("aria-expanded", "false");
+  if (sel.value === id) return;
+  sel.value = id;
+  sel.dispatchEvent(new Event("change", { bubbles: true }));
+}
+function initAccountPicker(sel) {
+  syncAccountPicker();
+  if (sel.dataset.picker) return;
+  sel.dataset.picker = "1";
+  // Keep the button in step when code sets select.value directly.
+  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  Object.defineProperty(sel, "value", { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); syncAccountPicker(); } });
+  sel.addEventListener("change", syncAccountPicker);
+  new MutationObserver(syncAccountPicker).observe(sel, { childList: true });
+  const btn = document.getElementById("acctPickerBtn"), pop = document.getElementById("acctPickerPop"), search = document.getElementById("acctPickerSearch"), list = document.getElementById("acctPickerList");
+  btn.addEventListener("click", e => {
+    e.stopPropagation();
+    const open = pop.hidden;
+    closeAllMenus();
+    if (open) { search.value = ""; renderAccountPickerList(""); pop.hidden = false; btn.setAttribute("aria-expanded", "true"); search.focus(); list.querySelector(".active")?.scrollIntoView({ block: "nearest" }); }
+  });
+  pop.addEventListener("click", e => e.stopPropagation());
+  list.addEventListener("click", e => { const b = e.target.closest("[data-acct]"); if (b) pickAccount(b.dataset.acct); });
+  search.addEventListener("input", () => renderAccountPickerList(search.value));
+  // Keyboard: ↑/↓ to move, Enter to pick, Esc to close.
+  search.addEventListener("keydown", e => {
+    const items = [...list.querySelectorAll("[data-acct]")];
+    let i = items.findIndex(x => x.classList.contains("kb"));
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (i < 0) i = items.findIndex(x => x.classList.contains("active"));
+      i = Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+      items.forEach((x, j) => x.classList.toggle("kb", j === i));
+      items[i]?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") { e.preventDefault(); const t = items[i >= 0 ? i : 0]; if (t) pickAccount(t.dataset.acct); }
+    else if (e.key === "Escape") { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); btn.focus(); }
+  });
+}
+
 // Once logos arrive, re-render whichever account-bearing view is currently showing.
 function refreshLogosInView() {
+  syncAccountPicker();
+  const ap = document.getElementById("acctPickerPop");
+  if (ap && !ap.hidden) renderAccountPickerList(document.getElementById("acctPickerSearch").value);
   const page = currentHashPage();
   if ((page === "allaccounts" || page === "reporting") && accState.rows && accState.rows.length) renderAccountsTable();
   else if (page === "budgetpacing" && bpState.rows && bpState.rows.length) renderBudgetPacing();
@@ -7388,20 +7489,35 @@ function renderAccountsTable() {
     return;
   }
 
-  // All accounts — flat campaign table across every account (Account + Campaign columns).
-  const as = accState.filterAccountStatus;
+  // All accounts. By default one row per account (the Campaign column is hidden): each account's
+  // campaigns that pass the filters, summed. Turning the Campaign column on in Columns splits the
+  // rows by campaign (Account + Campaign columns), as before.
+  const as = accState.filterAccountStatus, byCampaign = !!accState.allShowCampaign;
   const flat = [];
   for (const acc of accState.rows) {
     if (as.size && !as.has(acc.hasEnabled ? "active" : "inactive")) continue;
+    const mine = [];
     for (const c of (acc._campaigns || [])) {
       if (campaignFilter && c.name !== campaignFilter) continue;
       if (!accCampMatches(c)) continue;
-      flat.push(Object.assign({}, c, { account: acc.name }));
+      mine.push(Object.assign({}, c, { account: acc.name, accountId: acc.id }));
+    }
+    if (byCampaign) flat.push(...mine);
+    else if (mine.length) {
+      const row = Object.assign(aggregateCampaigns(mine), { account: acc.name, accountId: acc.id, campaignCount: mine.length });
+      const prev = mine.map(c => c._prev).filter(Boolean);
+      if (prev.length) row._prev = aggregateCampaigns(prev);
+      flat.push(row);
     }
   }
+  const accountCol = { ...ACCOUNT_COL, always: true, sort: r => r.account || "", cell: r => logoHtml(r.accountId, r.account) + escapeHtml(r.account || "") +
+    (!byCampaign && r.campaignCount ? ' <span class="acc-camp-count">' + r.campaignCount + " campaign" + (r.campaignCount === 1 ? "" : "s") + "</span>" : "") };
+  // Status / Type belong to a campaign, so they only show when rows are split by campaign.
+  const CAMPAIGN_ONLY = new Set(["name", "status", "channelType"]);
   renderDataTable({
     state: accState,
-    columns: () => [{ ...ACCOUNT_COL, always: true }, ...COLUMNS],
+    columns: () => [accountCol, ...COLUMNS.filter(c => byCampaign || !CAMPAIGN_ONLY.has(c.key))],
+    accountWidth: byCampaign ? 170 : 250, // one row per account: room for the logo, name and campaign count
     colOrderKey: "campaigns",
     prefKey: "accounts",
     heatmap: accState.heatmap,
@@ -7421,7 +7537,18 @@ function renderAccountsTable() {
 }
 
 function renderAccColsPop() {
-  renderGroupedCols("accColsPop", COLUMNS, ["Settings", "Performance", "Conversions", "Efficiency", "Quality", "Market Position"], accState.visible, accState.openColGroups, key => {
+  // All accounts: "Campaign" is a normal tick-box here (off = one row per account).
+  const all = GLOBAL_ACCOUNT === "ALL";
+  const cols = all ? COLUMNS.map(c => c.key === "name" ? Object.assign({}, c, { locked: false, label: "Campaign (one row per campaign)" }) : c) : COLUMNS;
+  const vis = all ? new Set([...accState.visible].filter(k => k !== "name").concat(accState.allShowCampaign ? ["name"] : [])) : accState.visible;
+  renderGroupedCols("accColsPop", cols, ["Settings", "Performance", "Conversions", "Efficiency", "Quality", "Market Position"], vis, accState.openColGroups, key => {
+    if (all && key === "name") {
+      accState.allShowCampaign = !accState.allShowCampaign;
+      uiSave("accounts", { allShowCampaign: accState.allShowCampaign });
+      accState.currentPage = 1;
+      renderAccColsPop(); renderAccountsTable();
+      return;
+    }
     accState.visible.has(key) ? accState.visible.delete(key) : accState.visible.add(key); setColVisible("accounts", accState.visible);
     accState.activeView = null; renderAccViewsLabel();
     syncAccColsCount(); renderAccColsPop(); renderAccountsTable();
@@ -11868,9 +11995,10 @@ function renderDataTable(cfg) {
   // Exceptions: 'account' is always 117px, 'name'/'campaign' always 164px.
   cols.forEach(c => {
     if (c.key === "account") {
-      st.columnWidths[c.key] = 117;
+      const w = cfg.accountWidth || 117;
+      st.columnWidths[c.key] = w;
       const col = document.querySelector("#" + cfg.ids.colgroup + " col[data-col='" + c.key + "']");
-      if (col) col.style.width = "117px";
+      if (col) col.style.width = w + "px";
     } else if (c.key === "name") {
       st.columnWidths[c.key] = 164;
       const col = document.querySelector("#" + cfg.ids.colgroup + " col[data-col='" + c.key + "']");
