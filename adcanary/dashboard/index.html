@@ -95,6 +95,24 @@
   .sidebar.collapsed .sidebar-collapse-btn svg { transform: rotate(180deg); }
   .sidebar-nav { flex: 1; overflow-y: auto; padding: 8px 0 0; display: flex; flex-direction: column; min-height: 0; }
   .sidebar-nav-settings { margin-top: auto; border-top: 1px solid var(--line); padding: 4px 0; }
+  .nav-user { position: relative; border-top: 1px solid var(--line); padding: 6px 8px 8px; }
+  .nav-user-btn { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 6px; border: 0; background: none; border-radius: 8px; cursor: pointer; font: inherit; color: var(--ink); text-align: left; }
+  .nav-user-btn:hover, .nav-user-btn[aria-expanded="true"] { background: var(--line-soft); }
+  .nav-user-av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; background: #5f9e35; color: #fff; font-weight: 600; font-size: 14px; overflow: hidden; }
+  .nav-user-av img { width: 100%; height: 100%; object-fit: cover; }
+  .nav-user-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .nav-user-name { font-size: 13.5px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-user-mail { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-user-caret { color: var(--muted); flex: none; }
+  .nav-user-menu { position: absolute; left: 8px; right: 8px; bottom: calc(100% - 2px); z-index: 60; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.14); padding: 6px; }
+  .nav-user-menu-head { font-size: 12px; color: var(--muted); padding: 6px 8px 8px; border-bottom: 1px solid var(--line-soft); margin-bottom: 4px; overflow-wrap: anywhere; }
+  .nav-user-item { width: 100%; display: flex; align-items: center; gap: 9px; padding: 8px; border: 0; background: none; border-radius: 7px; font: inherit; font-size: 13.5px; color: var(--ink); cursor: pointer; text-align: left; }
+  .nav-user-item:hover { background: var(--line-soft); }
+  .nav-user-item svg { width: 15px; height: 15px; color: var(--muted); }
+  .sidebar.collapsed .nav-user { padding: 6px 0 8px; }
+  .sidebar.collapsed .nav-user-btn { justify-content: center; padding: 6px 0; }
+  .sidebar.collapsed .nav-user-txt, .sidebar.collapsed .nav-user-caret { display: none; }
+  .sidebar.collapsed .nav-user-menu { left: 8px; right: auto; width: 220px; }
   .nav-item {
     display: block; padding: 10px 16px; color: var(--ink); text-decoration: none;
     font-size: 14px; border-left: 3px solid transparent; cursor: pointer;
@@ -484,6 +502,8 @@
   .camp-picker-section-body.collapsed { display: none; }
   .camp-picker-empty { padding: 16px 14px; font-size: 13px; color: var(--faint); text-align: center; }
   .topbar .right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .topbar-date select { min-width: 190px; }
+  /* Pages' own date dropdowns live on in the DOM (the top bar drives them) but aren't shown. */
   .topbar-refresh { position: relative; align-items: center; }
   .topbar-refresh .last-refresh { position: absolute; top: 100%; left: 0; margin-top: 1px; white-space: nowrap; }
   .theme-switch { background: none; border: none; padding: 0; cursor: pointer; display: inline-flex; }
@@ -1054,6 +1074,21 @@
     <div class="sidebar-nav-settings">
       <a href="#" class="nav-item nav-settings" data-page="settings"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></a>
     </div>
+    <!-- Who's signed in; click for Sign out. -->
+    <div class="nav-user" id="navUser" hidden>
+      <button type="button" class="nav-user-btn" id="navUserBtn" aria-haspopup="menu" aria-expanded="false">
+        <span class="nav-user-av" id="navUserAv" aria-hidden="true"></span>
+        <span class="nav-user-txt"><span class="nav-user-name" id="navUserName"></span><span class="nav-user-mail" id="navUserMail"></span></span>
+        <svg class="nav-user-caret" width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 6h8l-4 5z"/></svg>
+      </button>
+      <div class="nav-user-menu" id="navUserMenu" role="menu" hidden>
+        <div class="nav-user-menu-head" id="navUserMenuHead"></div>
+        <button type="button" role="menuitem" class="nav-user-item" onclick="signOut()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+          Sign out
+        </button>
+      </div>
+    </div>
     </div>
   </aside>
 
@@ -1103,7 +1138,24 @@
         <div class="last-refresh" id="topbarLastRefresh"></div>
       </div>
       <div class="right">
-        <button class="logout-btn" onclick="try{sessionStorage.removeItem('dataCache_v1')}catch(e){}; location.href='/api/logout'" title="Sign out">
+        <!-- One date range for the page, right-aligned. It drives the page's own (hidden) date
+             dropdown, so every page keeps its existing date logic. -->
+        <div class="topbar-date" id="topDateWrap" hidden>
+          <label class="field-label" for="topDateSelect">Date range</label>
+          <select id="topDateSelect" onchange="onTopDateChange()">
+            <option value="yesterday">Yesterday</option>
+            <option value="7days">Last 7 Days</option>
+            <option value="14days">Last 14 Days</option>
+            <option value="30days">Last 30 Days</option>
+            <option value="thisMonth">This Month</option>
+            <option value="lastMonth">Last Month</option>
+            <option value="thisYear">This Year</option>
+            <option value="last12Months">Last 12 Months</option>
+            <option value="allTime">All Time</option>
+            <option value="custom">Custom...</option>
+          </select>
+        </div>
+        <button class="logout-btn" hidden onclick="signOut()" title="Sign out">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
           Sign out
         </button>
@@ -1126,20 +1178,6 @@
 
         <section id="signedIn" hidden>
           <div class="controls-row">
-            <div>
-              <label class="field-label" for="dateSelect">Date range</label>
-              <select id="dateSelect" onchange="onDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div>
               <label class="field-label">&nbsp;</label>
               <div class="filters">
@@ -1413,20 +1451,6 @@
         <section id="repSignedIn" hidden>
           <div class="controls-row">
             <div>
-              <label class="field-label" for="repDateSelect">Date range</label>
-              <select id="repDateSelect" onchange="onRepDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
-            <div>
               <label class="field-label">&nbsp;</label>
               <div class="filters">
                 <button class="filters-btn" id="accCompareBtn" title="Compare to another period">
@@ -1505,20 +1529,6 @@
 
         <section id="accSignedIn" hidden>
           <div class="controls-row">
-            <div>
-              <label class="field-label" for="accDateSelect">Date range</label>
-              <select id="accDateSelect" onchange="onAccDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div class="grow"></div>
             <span id="accToolsetHome" hidden></span>
             <div class="toolset" id="accToolset">
@@ -1693,20 +1703,6 @@
 
         <section id="acSignedIn" hidden>
           <div class="controls-row account">
-            <div>
-              <label class="field-label" for="acDateSelect">Date range</label>
-              <select id="acDateSelect" onchange="onAcDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters" id="acViewGroup">
@@ -1871,23 +1867,6 @@
             <p class="rep-intro-text">Search terms that are racking up clicks and spend with no conversions &mdash; candidates for negative keywords. Each term is checked against the account&rsquo;s current negatives, so ones you&rsquo;ve already blocked are hidden by default.</p>
           </div>
           <div class="controls-row account" id="negControls" hidden>
-            <div>
-              <label class="field-label" for="negDateSelect">Date range</label>
-              <select id="negDateSelect" onchange="onNegDateRangeChange()">
-                <option value="allTime" selected>All Time</option>
-                <option value="last365">Last 12 Months</option>
-                <option value="last90">Last 90 Days</option>
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days">Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters" id="negViewGroup" hidden>
@@ -2003,20 +1982,6 @@
             <p class="rep-intro-text">Search terms broken into single words and 2&ndash;3 word phrases, with the combined performance of every search term containing them &mdash; spot words that waste spend across many terms (negative keyword candidates) or that reliably convert.</p>
           </div>
           <div class="controls-row account" id="ngControls" hidden>
-            <div>
-              <label class="field-label" for="ngDateSelect">Date range</label>
-              <select id="ngDateSelect" onchange="onNgDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters">
@@ -2126,20 +2091,6 @@
             <p class="rep-intro-text">When your ads showed and how they performed, by day of the week and hour of the day &mdash; use it to decide where to add bid adjustments or trim the ad schedule. Hours are in the account&rsquo;s time zone.</p>
           </div>
           <div class="controls-row account" id="schControls" hidden>
-            <div>
-              <label class="field-label" for="schDateSelect">Date range</label>
-              <select id="schDateSelect" onchange="onSchDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters">
@@ -2336,20 +2287,6 @@
 
         <section id="lpSignedIn" hidden>
           <div class="controls-row account">
-            <div>
-              <label class="field-label" for="lpDateSelect">Date range</label>
-              <select id="lpDateSelect" onchange="onLpDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters" id="lpViewGroup">
@@ -2482,20 +2419,6 @@
         </section>
         <section id="coSignedIn" hidden>
           <div class="controls-row account">
-            <div>
-              <label class="field-label" for="coDateSelect">Date range</label>
-              <select id="coDateSelect" onchange="onCoDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters" id="coViewGroup">
@@ -2605,20 +2528,6 @@
             <p class="rep-intro-text">Search terms that triggered ads in more than one campaign &mdash; campaigns competing with each other for the same searches.</p>
           </div>
           <div class="controls-row account">
-            <div>
-              <label class="field-label" for="cannDateSelect">Date range</label>
-              <select id="cannDateSelect" onchange="onCannDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters">
@@ -2717,20 +2626,6 @@
 
         <section id="geoSignedIn" hidden>
           <div class="controls-row account" id="geoControls" hidden>
-            <div>
-              <label class="field-label" for="geoDateSelect">Date range</label>
-              <select id="geoDateSelect" onchange="onGeoDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div class="filters">
                 <button class="filters-btn" id="geoHeatmapBtn" title="Toggle heatmap shading on the metric columns" aria-pressed="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
@@ -2834,20 +2729,6 @@
             <p class="rep-intro-text">Performance by location for the selected account and date range &mdash; choose Country, Region, County, City or Postcode with the Level button. The map shades each country or region by clicks or conversions, and shows smaller areas as sized bubbles &mdash; switch the metric in Filters. Click a row to find it on the map.</p>
           </div>
           <div class="controls-row account" id="locControls" hidden>
-            <div>
-              <label class="field-label" for="locDateSelect">Date range</label>
-              <select id="locDateSelect" onchange="onLocDateRangeChange()">
-                <option value="yesterday">Yesterday</option>
-                <option value="7days">Last 7 Days</option>
-                <option value="14days">Last 14 Days</option>
-                <option value="30days" selected>Last 30 Days</option>
-                <option value="thisMonth">This Month</option>
-                <option value="lastMonth">Last Month</option>
-                <option value="thisYear">This Year</option>
-                <option value="last12Months">Last 12 Months</option>
-                <option value="custom">Custom...</option>
-              </select>
-            </div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters" id="locLevelGroup">
@@ -3649,11 +3530,7 @@ function setSharedDateRange(dr) {
   if (typeof cannState !== "undefined") setTimeout(cannBackgroundCheck, 1500);
   syncAllDateSelects();
 }
-function syncAllDateSelects() {
-  [["dateSelect", "syncDateSelect"], ["accDateSelect", "syncAccDateSelect"], ["lpDateSelect", "syncLpDateSelect"], ["acDateSelect", "syncAcDateSelect"], ["geoDateSelect", "syncGeoDateSelect"], ["repDateSelect", "syncRepDateSelect"], ["cannDateSelect", ""], ["coDateSelect", ""], ["locDateSelect", ""], ["schDateSelect", ""], ["ngDateSelect", ""]].forEach(([id]) => {
-    if (document.getElementById(id)) syncDateSelectEl(id, SHARED_DATE_RANGE);
-  });
-}
+function syncAllDateSelects() { if (typeof syncTopDate === "function") syncTopDate(); }
 
 const accState = {
   rows: [],
@@ -3796,6 +3673,7 @@ function dateRangeToGAQL(r) {
     const now = new Date();
     return "segments.date >= '" + formatDateForGAQL(last12Start(now)) + "' AND segments.date <= '" + formatDateForGAQL(now) + "'";
   }
+  if (r.type === "allTime") return "segments.date >= '" + formatDateForGAQL(allTimeStart()) + "' AND segments.date <= '" + formatDateForGAQL(new Date()) + "'";
   if (r.type === "thisYear") {
     const now = new Date();
     return "segments.date >= '" + formatDateForGAQL(new Date(now.getFullYear(), 0, 1)) + "' AND segments.date <= '" + formatDateForGAQL(now) + "'";
@@ -3821,41 +3699,19 @@ const DATE_PRESET_MAP = {
   "thisYear": { label: "This Year", type: "thisYear" },
   // The current month plus the 11 before it, so a monthly graph shows 12 whole bars (the last one month to date).
   "last12Months": { label: "Last 12 Months", type: "last12Months" },
+  "allTime": { label: "All Time", type: "allTime" },
 };
 const last12Start = d => new Date(d.getFullYear(), d.getMonth() - 11, 1);
-
-function onLpDateRangeChange() {
-  const val = document.getElementById("lpDateSelect").value;
-  if (val === "customApplied") return;
-  if (val === "custom") {
-    state.calendarTarget = "lp";
-    state.calendarFromDate = new Date();
-    state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from");
-    renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-  } else {
-    setSharedDateRange(DATE_PRESET_MAP[val]);
-    loadLandingPages(GLOBAL_ACCOUNT);
-  }
-}
-
-function onAcDateRangeChange() {
-  const val = document.getElementById("acDateSelect").value;
-  if (val === "customApplied") return;
-  if (val === "custom") {
-    state.calendarTarget = "ac";
-    state.calendarFromDate = new Date();
-    state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from");
-    renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-  } else {
-    setSharedDateRange(DATE_PRESET_MAP[val]);
-    loadAdCopy(GLOBAL_ACCOUNT);
-  }
+// All Time starts on the first day the account(s) in view had an impression (see calMin). If that
+// isn't known yet it's looked up, and the page reloads with the real start once it arrives.
+function allTimeStart() {
+  const m = calKnownMin();
+  if (m) return new Date(m);
+  if (!allTimeStart.wait) allTimeStart.wait = calLoadFirstDates().then(() => {
+    allTimeStart.wait = null;
+    if (SHARED_DATE_RANGE.type === "allTime" && calKnownMin()) { setSharedDateRange(SHARED_DATE_RANGE); refreshDatePage(); }
+  }, () => { allTimeStart.wait = null; });
+  return new Date(CAL_FALLBACK_MIN);
 }
 
 function formatDateForGAQL(d) {
@@ -3886,6 +3742,7 @@ function getCurrentPeriodDates() {
   if (r.type === "last12Months") {
     return { start: last12Start(today), end: today };
   }
+  if (r.type === "allTime") return { start: allTimeStart(), end: today };
   if (r.from && r.to) {
     return { start: parseGAQLDate(r.from), end: parseGAQLDate(r.to) };
   }
@@ -3911,33 +3768,6 @@ function getComparePeriodDates() {
 function getCompareDateRange() {
   const { start, end } = getComparePeriodDates();
   return "segments.date >= '" + formatDateForGAQL(start) + "' AND segments.date <= '" + formatDateForGAQL(end) + "'";
-}
-
-function onDateRangeChange() {
-  const val = document.getElementById("dateSelect").value;
-  if (val === "customApplied") return; // already the active custom range
-  const map = {
-    "yesterday": { label: "Yesterday", days: 1 },
-    "7days": { label: "Last 7 Days", days: 7 },
-    "14days": { label: "Last 14 Days", days: 14 },
-    "30days": { label: "Last 30 Days", days: 30 },
-    "thisMonth": { label: "This Month", type: "thisMonth" },
-    "lastMonth": { label: "Last Month", type: "lastMonth" },
-    "thisYear": { label: "This Year", type: "thisYear" },
-  };
-  if (val === "custom") {
-    state.calendarTarget = "main";
-    state.calendarFromDate = new Date();
-    state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar('from');
-    renderCalendar('to');
-    document.getElementById("customDateModal").setAttribute("open", "");
-  } else {
-    setSharedDateRange(map[val]);
-    if (state.compareEnabled) updateCompareUI();
-    loadCampaigns();
-  }
 }
 
 function openCompareCustom() {
@@ -4033,7 +3863,7 @@ function calOpen() {
   let from = calDay(state.calendarFromDate || new Date()), to = calDay(state.calendarToDate || new Date());
   // Most pages open the window with both dates set to today: show the range currently in use instead.
   const tgt = state.calendarTarget;
-  if (calKey(from) === calKey(to) && calKey(to) === calKey(calToday0()) && !["compare", "acccompare", "neg"].includes(tgt)) {
+  if (calKey(from) === calKey(to) && calKey(to) === calKey(calToday0()) && !["compare", "acccompare"].includes(tgt)) {
     try { const b = repRangeBounds(); if (b && b.start && b.end) { from = calDay(b.start); to = calDay(b.end); } } catch {}
   }
   if (from > to) [from, to] = [to, from];
@@ -4450,29 +4280,13 @@ function syncDateSelectEl(selectId, r) {
   else if (r && r.type === "lastMonth") sel.value = "lastMonth";
   else if (r && r.type === "thisYear") sel.value = "thisYear";
   else if (r && r.type === "last12Months") sel.value = "last12Months";
+  else if (r && r.type === "allTime") sel.value = "allTime";
   else sel.value = ({ 1: "yesterday", 7: "7days", 14: "14days", 30: "30days" })[r ? r.days : 30] || "30days";
 }
 
-function syncDateSelect() { syncDateSelectEl("dateSelect", state.dateRange); }
-function syncAccDateSelect() { syncDateSelectEl("accDateSelect", accState.dateRange); }
-function syncRepDateSelect() { syncDateSelectEl("repDateSelect", SHARED_DATE_RANGE); }
-function syncLpDateSelect() { syncDateSelectEl("lpDateSelect", lpState.dateRange); }
-function syncAcDateSelect() { syncDateSelectEl("acDateSelect", acState.dateRange); }
-
 function cancelCustomDate() {
   closeCustomDateModal();
-  if (state.calendarTarget === "lp") syncLpDateSelect();
-  else if (state.calendarTarget === "ac") syncAcDateSelect();
-  else if (state.calendarTarget === "geo") syncGeoDateSelect();
-  else if (state.calendarTarget === "acc") syncAccDateSelect();
-  else if (state.calendarTarget === "rep") syncRepDateSelect();
-  else if (state.calendarTarget === "cann") syncCannDateSelect();
-  else if (state.calendarTarget === "co") syncCoDateSelect();
-  else if (state.calendarTarget === "loc") syncDateSelectEl("locDateSelect", SHARED_DATE_RANGE);
-  else if (state.calendarTarget === "sch") syncDateSelectEl("schDateSelect", SHARED_DATE_RANGE);
-  else if (state.calendarTarget === "ng") syncDateSelectEl("ngDateSelect", SHARED_DATE_RANGE);
-  else if (state.calendarTarget === "neg") syncNegDateSelect();
-  else if (state.calendarTarget !== "compare" && state.calendarTarget !== "acccompare") syncDateSelect();
+  if (state.calendarTarget !== "compare" && state.calendarTarget !== "acccompare") syncTopDate();
 }
 
 function applyCustomDate() {
@@ -4501,36 +4315,13 @@ function applyCustomDate() {
     return;
   }
 
-  // Suggested Negatives keeps its own range (default All Time), so it doesn't touch the shared one.
-  if (state.calendarTarget === "neg") {
-    closeCustomDateModal();
-    negState.dateRange = { label: from + " to " + to, from, to };
-    negState.rangeSet = true; negState.autoNote = "";
-    uiSave("negatives", { dateRange: negState.dateRange, rangeSet: true });
-    syncNegDateSelect();
-    loadNegatives();
-    return;
-  }
-
   // A custom range is global: every page's picker AND data adopt it, so the
   // date range stays consistent as the user moves between pages.
   const dr = { label: from + " to " + to, from, to };
   closeCustomDateModal();
   setSharedDateRange(dr);
 
-  // Reload whichever page the user is on now.
-  const t = state.calendarTarget;
-  if (t === "lp") loadLandingPages(GLOBAL_ACCOUNT);
-  else if (t === "ac") loadAdCopy(GLOBAL_ACCOUNT);
-  else if (t === "geo") loadGeoCoverage(GLOBAL_ACCOUNT);
-  else if (t === "acc") loadAllAccounts();
-  else if (t === "rep") loadReporting();
-  else if (t === "cann") loadCannibalization();
-  else if (t === "co") loadCallouts(false);
-  else if (t === "loc") loadLocations();
-  else if (t === "sch") loadAdSchedule();
-  else if (t === "ng") loadNgrams();
-  else { if (state.compareEnabled) updateCompareUI(); loadCampaigns(); }
+  refreshDatePage();
 }
 
 function toggleFilterGroup(id, event) {
@@ -4919,6 +4710,7 @@ function showPage(page) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   (document.getElementById(page) || document.getElementById('allaccounts')).classList.add('active');
   syncKwNegTab(page);
+  setTimeout(syncTopDate, 0);
   const activeItem = navItemFor(page);
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n === activeItem));
   ensureNavSectionOpen(page);
@@ -4958,7 +4750,7 @@ function initDashboard() {
   document.getElementById("signedOut").hidden = signedIn;
   document.getElementById("signedIn").hidden = !signedIn;
   if (!signedIn) return;
-  syncDateSelect();
+  syncTopDate();
   if (state.loadedAccount !== GLOBAL_ACCOUNT) loadCampaigns();
   else if (state.campaigns.length) {
     showEl("loading", false); showEl("prompt", false); showEl("error", false); showEl("empty", false);
@@ -4983,42 +4775,12 @@ function initReporting() {
     try { localStorage.setItem("repRangeDefaulted_v1", "1"); } catch {}
     if (SHARED_DATE_RANGE.type !== "last12Months") setSharedDateRange(DATE_PRESET_MAP.last12Months);
   }
-  syncRepDateSelect();
+  syncTopDate();
   populateAccCampaignFilter();
   // Ensure the picker has this account's campaigns. loadCampaigns re-populates the picker
   // and reloads the scorecards on completion (see its tail), so return here.
   if (GLOBAL_ACCOUNT !== "ALL" && state.loadedAccount !== GLOBAL_ACCOUNT) { loadCampaigns(); return; }
   loadReporting();
-}
-
-function onRepDateRangeChange() {
-  const val = document.getElementById("repDateSelect").value;
-  if (val === "customApplied") return;
-  if (val === "custom") {
-    state.calendarTarget = "rep";
-    state.calendarFromDate = new Date();
-    state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from");
-    renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-  } else {
-    setSharedDateRange(periodMapToRange(val));
-    loadReporting();
-  }
-}
-
-function repDateClause() {
-  const el = document.getElementById("repDateSelect");
-  const v = el ? el.value : "30days";
-  const map = {
-    yesterday: "segments.date DURING YESTERDAY",
-    "7days": "segments.date DURING LAST_7_DAYS",
-    "30days": "segments.date DURING LAST_30_DAYS",
-    thismonth: "segments.date DURING THIS_MONTH",
-    lastmonth: "segments.date DURING LAST_MONTH",
-  };
-  return map[v] || map["30days"];
 }
 
 // When a server request returns a web page instead of data, name the Cloudflare error so the
@@ -5156,6 +4918,7 @@ function repRangeBounds() {
   if (r.type === "lastMonth") return { start: new Date(today.getFullYear(), today.getMonth() - 1, 1), end: new Date(today.getFullYear(), today.getMonth(), 0) };
   if (r.type === "thisYear") return { start: new Date(today.getFullYear(), 0, 1), end: today };
   if (r.type === "last12Months") return { start: last12Start(today), end: today };
+  if (r.type === "allTime") return { start: allTimeStart(), end: today };
   const days = r.days || 30;
   const end = new Date(today); end.setDate(today.getDate() - 1);
   const start = new Date(today); start.setDate(today.getDate() - days);
@@ -6187,7 +5950,7 @@ async function init() {
         showApp(ACCOUNTS);
         routeFromHash();
         updateCannWarning(); setTimeout(cannBackgroundCheck, 2500);
-        prefsSyncStart();
+        prefsSyncStart(); loadNavUser(); syncTopDate();
         updateBpNavWarning();
         updateUnderspendNavWarning();
         updateAssetsNavWarning();
@@ -6212,7 +5975,7 @@ async function init() {
     showApp(data.accounts);
     routeFromHash();
     updateCannWarning(); setTimeout(cannBackgroundCheck, 2500);
-    prefsSyncStart();
+    prefsSyncStart(); loadNavUser(); syncTopDate();
     saveDataCache(); // cache the account list right away
     loadBudgetPacing(false);  // background load so the side-nav pace warning is accurate
     loadAudit(false);         // background load so the Policy Issues nav icon (smiley / triangle) is accurate
@@ -6306,6 +6069,7 @@ function showApp(accounts) {
 }
 
 function closeAllMenus() {
+  { const m = document.getElementById("navUserMenu"); if (m && !m.hidden) { m.hidden = true; document.getElementById("navUserBtn").setAttribute("aria-expanded", "false"); } }
   ["acctPickerPop", "schBreakPop", "schExportPop", "schColsPop", "ngSizePop", "ngFiltersMenu", "ngExportPop", "ngColsPop", "filtersMenu", "colsPop", "viewsPop", "comparePop", "exportPop", "accColsPop", "accViewsPop", "accExportPop", "accFiltersMenu", "accComparePop", "assetsFiltersMenu", "underspendFiltersMenu", "biddingFiltersMenu", "assetsExportPop", "usExportPop", "bidExportPop", "lpFiltersMenu", "lpExportPop", "lpColsPop", "lpViewPop", "geoFiltersMenu", "acFiltersMenu", "acViewPop", "acExportPop", "acColsPop", "campPickerPop", "cannFiltersMenu", "geoColsPop", "coFiltersMenu", "coViewPop", "coExportPop", "stFiltersMenu", "repAnnPop", "locFiltersMenu", "locColsPop", "locExportPop", "locLevelPop", "negFiltersMenu", "negViewPop", "negColsPop", "negExportPop"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.hidden = true;
@@ -7001,18 +6765,7 @@ function mapLimit(items, limit, fn) {
   return Promise.all(runners);
 }
 
-function periodMapToRange(val) {
-  const map = {
-    "yesterday": { label: "Yesterday", days: 1 },
-    "7days": { label: "Last 7 Days", days: 7 },
-    "14days": { label: "Last 14 Days", days: 14 },
-    "30days": { label: "Last 30 Days", days: 30 },
-    "thisMonth": { label: "This Month", type: "thisMonth" },
-    "lastMonth": { label: "Last Month", type: "lastMonth" },
-    "thisYear": { label: "This Year", type: "thisYear" },
-  };
-  return map[val] || map["30days"];
-}
+function periodMapToRange(val) { return DATE_PRESET_MAP[val] || DATE_PRESET_MAP["30days"]; }
 
 // Build a GAQL date range string from any dateRange-shaped object
 function rangeToGAQL(r) {
@@ -7032,6 +6785,7 @@ function rangeToGAQL(r) {
   if (r.type === "last12Months") {
     return "segments.date >= '" + formatDateForGAQL(last12Start(today)) + "' AND segments.date <= '" + formatDateForGAQL(today) + "'";
   }
+  if (r.type === "allTime") return "segments.date >= '" + formatDateForGAQL(allTimeStart()) + "' AND segments.date <= '" + formatDateForGAQL(today) + "'";
   if (r.from && r.to) return "segments.date >= '" + r.from + "' AND segments.date <= '" + r.to + "'";
   if (r.days === 1) return "YESTERDAY";
   if (r.days === 7) return "LAST_7_DAYS";
@@ -7080,7 +6834,7 @@ function initAllAccounts() {
     wireAccountsControls();
     restoreAccFilters();
   }
-  syncAccDateSelect();
+  syncTopDate();
   if (!accState.loaded) { accState.loaded = true; loadAllAccounts(); }
   else if (accState.rows.length) {
     showEl("accLoading", false); showEl("accTable", true); showEl("accPagination", true);
@@ -7332,23 +7086,6 @@ function updateAccFilterCount() {
   const el = document.getElementById("accFilterCount");
   if (n > 0) { el.textContent = n; el.hidden = false; }
   else { el.hidden = true; }
-}
-
-function onAccDateRangeChange() {
-  const val = document.getElementById("accDateSelect").value;
-  if (val === "customApplied") return; // already the active custom range
-  if (val === "custom") {
-    state.calendarTarget = "acc";
-    state.calendarFromDate = new Date();
-    state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from");
-    renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-  } else {
-    setSharedDateRange(periodMapToRange(val));
-    loadAllAccounts();
-  }
 }
 
 function aggregateCampaigns(campaigns) {
@@ -8838,7 +8575,7 @@ function initLandingPages() {
     heatBtn.addEventListener("click", e => { e.stopPropagation(); lpState.heatmap = !lpState.heatmap; heatBtn.classList.toggle("toggled", lpState.heatmap); heatBtn.setAttribute("aria-pressed", lpState.heatmap ? "true" : "false"); persistUi("landingpages", lpState); renderLandingPagesTable(); });
     heatBtn.classList.toggle("toggled", !!lpState.heatmap); heatBtn.setAttribute("aria-pressed", lpState.heatmap ? "true" : "false");
 
-    syncLpDateSelect();
+    syncTopDate();
     restoreLpFilters();
     updateLpFilterCount();
   }
@@ -9114,7 +8851,7 @@ const NEG_COLUMNS = [
 const NEG_DEFAULT_VISIBLE = ["impressions", "clicks", "ctr", "cost", "avgCpc", "conversions", "negStatus"];
 const negState = { rows: [], loadedKey: null, loadedFloor: null, sort: { key: "cost", dir: "desc" }, columnWidths: {}, currentPage: 1, pageSize: 25,
   visible: new Set(savedColVisible("negatives") || NEG_DEFAULT_VISIBLE), openColGroups: new Set(["negColsPop_g0"]), heatmap: false,
-  viewLevel: "campaign", dateRange: { type: "allTime" }, rangeSet: false, autoNote: "", filters: NEG_DEFAULT_FILTERS(), wired: false, token: 0 };
+  viewLevel: "campaign", filters: NEG_DEFAULT_FILTERS(), wired: false, token: 0 };
 try {
   const p = uiGet("negatives");
   if (p) {
@@ -9123,62 +8860,15 @@ try {
     if ([10, 25, 50, 100, 500].includes(p.pageSize)) negState.pageSize = p.pageSize;
     if (typeof p.heatmap === "boolean") negState.heatmap = p.heatmap;
     if (p.viewLevel === "campaign" || p.viewLevel === "adgroup") negState.viewLevel = p.viewLevel;
-    // Only a range the user picked is restored; otherwise the automatic default applies.
-    if (p.rangeSet && p.dateRange && (p.dateRange.type || p.dateRange.days || p.dateRange.preset || (p.dateRange.from && p.dateRange.to))) { negState.dateRange = p.dateRange; negState.rangeSet = true; }
   }
   const f = loadPageFilters("negatives");
   if (f) negState.filters = { minClicks: f.minClicks >= 0 ? +f.minClicks : 100, maxConv: f.maxConv >= 0 ? +f.maxConv : 0, minCost: f.minCost >= 0 ? +f.minCost : 0,
     status: new Set(Array.isArray(f.status) ? f.status : ["open", "partly"]), term: f.term || "", termOp: f.termOp || "contains" };
 } catch {}
 
-// Rolling ranges are worked out from today each time, so "Last 12 Months" never goes stale.
-const NEG_ROLLING = { last365: { label: "Last 12 Months", days: 365 }, last90: { label: "Last 90 Days", days: 90 } };
-function negGaql(r) {
-  if (r && r.type === "allTime") return "ALL_TIME";
-  if (r && NEG_ROLLING[r.preset]) {
-    const end = new Date(); end.setDate(end.getDate() - 1);
-    const start = new Date(end); start.setDate(end.getDate() - NEG_ROLLING[r.preset].days + 1);
-    return "segments.date >= '" + formatDateForGAQL(start) + "' AND segments.date <= '" + formatDateForGAQL(end) + "'";
-  }
-  return dateRangeToGAQL(r);
-}
-// Automatic default: All Time, stepping down for accounts with too many search terms.
-// The step that worked is remembered per account (this browser).
-const NEG_AUTO_CHAIN = [{ type: "allTime" }, { preset: "last365" }, { preset: "last90" }, { days: 30, label: "Last 30 Days" }];
-const NEG_AUTO_LS = "negAutoRange_v1";
-function negAutoStep(account, set) {
-  let m = {}; try { m = JSON.parse(localStorage.getItem(NEG_AUTO_LS) || "{}"); } catch {}
-  if (set === undefined) return Math.min(NEG_AUTO_CHAIN.length - 1, m[account] || 0);
-  m[account] = set; try { localStorage.setItem(NEG_AUTO_LS, JSON.stringify(m)); } catch {}
-  return set;
-}
-function negRangeName(r) { return r.type === "allTime" ? "All Time" : NEG_ROLLING[r.preset] ? NEG_ROLLING[r.preset].label : (r.label || prettyRangeLabel(r)); }
-const negKey = () => GLOBAL_ACCOUNT + "|" + negGaql(negState.dateRange);
-function syncNegDateSelect() {
-  const r = negState.dateRange || {};
-  syncDateSelectEl("negDateSelect", r.preset ? null : r);
-  const sel = document.getElementById("negDateSelect");
-  if (r.type === "allTime") sel.value = "allTime";
-  else if (r.preset) sel.value = r.preset;
-}
-function onNegDateRangeChange() {
-  const val = document.getElementById("negDateSelect").value;
-  if (val === "customApplied") return;
-  if (val === "custom") {
-    state.calendarTarget = "neg";
-    state.calendarFromDate = new Date(); state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from"); renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-    return;
-  }
-  negState.dateRange = val === "allTime" ? { type: "allTime" } : NEG_ROLLING[val] ? { preset: val } : DATE_PRESET_MAP[val];
-  negState.rangeSet = true; negState.autoNote = "";
-  uiSave("negatives", { dateRange: negState.dateRange, rangeSet: true });
-  syncNegDateSelect();
-  loadNegatives();
-}
-
+// Suggested Negatives uses the shared date range in the top bar. All Time is sent as ALL_TIME (no date filter).
+function negGaql(r) { return r && r.type === "allTime" ? "ALL_TIME" : rangeToGAQL(r || {}); }
+const negKey = () => GLOBAL_ACCOUNT + "|" + negGaql(SHARED_DATE_RANGE);
 function initNegatives() {
   document.getElementById("negSignedOut").hidden = signedIn;
   document.getElementById("negSignedIn").hidden = !signedIn;
@@ -9204,8 +8894,6 @@ function initNegatives() {
     document.getElementById("negViewLabel").textContent = NEG_VIEW_LEVELS.find(([id]) => id === negState.viewLevel)[1];
     updateNegFilterCount();
   }
-  if (!negState.rangeSet && GLOBAL_ACCOUNT !== "ALL") negState.dateRange = NEG_AUTO_CHAIN[negAutoStep(GLOBAL_ACCOUNT)];
-  syncNegDateSelect();
   if (GLOBAL_ACCOUNT === "ALL") {
     document.getElementById("negControls").hidden = true;
     ["negLoading", "negTable", "negError", "negWarn", "negEmpty", "negSummary", "negPagination"].forEach(id => showEl(id, false));
@@ -9220,8 +8908,6 @@ function initNegatives() {
 
 async function loadNegatives() {
   if (GLOBAL_ACCOUNT === "ALL") { initNegatives(); return; }
-  if (!negState.rangeSet) { negState.dateRange = NEG_AUTO_CHAIN[negAutoStep(GLOBAL_ACCOUNT)]; syncNegDateSelect(); }
-  if (negState.noteFor !== GLOBAL_ACCOUNT) { negState.autoNote = ""; negState.noteFor = GLOBAL_ACCOUNT; }
   const key = negKey(), token = ++negState.token;
   const floor = negState.filters.minClicks;
   negState.loadedKey = key;
@@ -9230,7 +8916,7 @@ async function loadNegatives() {
   try {
     const ctrl = new AbortController(), tmo = setTimeout(() => ctrl.abort(), 90000);
     let res;
-    try { res = await fetch("/api/suggestednegatives?customerId=" + encodeURIComponent(GLOBAL_ACCOUNT) + "&dateRange=" + encodeURIComponent(negGaql(negState.dateRange)) + "&minClicks=" + floor, { credentials: "same-origin", signal: ctrl.signal }); }
+    try { res = await fetch("/api/suggestednegatives?customerId=" + encodeURIComponent(GLOBAL_ACCOUNT) + "&dateRange=" + encodeURIComponent(negGaql(SHARED_DATE_RANGE)) + "&minClicks=" + floor, { credentials: "same-origin", signal: ctrl.signal }); }
     catch (e) { const err = new Error(e && e.name === "AbortError" ? "This took longer than 90 seconds." : (e.message || "Request failed")); err.timeout = e && e.name === "AbortError"; throw err; }
     finally { clearTimeout(tmo); }
     if (res.status === 401) { showSignedOut(); return; }
@@ -9243,12 +8929,10 @@ async function loadNegatives() {
     }
     if (data.error) { const e = new Error(data.error + (data.detail ? " \u2014 " + data.detail : "")); e.tooBig = res.status >= 500; throw e; }
     if (token !== negState.token) return;
-    // Automatic default only: an incomplete read means this range is too big for the account — step down.
-    if (data.truncated && !negState.rangeSet && negStepDown()) return;
     negState.rows = data.rows || [];
     negState.loadedFloor = floor;
     showEl("negLoading", false);
-    const msg = [negState.autoNote, data.warning].filter(Boolean).join(" ");
+    const msg = data.warning || "";
     const w = document.getElementById("negWarn"); w.hidden = !msg; if (msg) w.textContent = msg;
     negState.currentPage = 1;
     renderNegatives();
@@ -9257,27 +8941,13 @@ async function loadNegatives() {
   } catch (e) {
     if (token !== negState.token) return;
     negState.loadedKey = null;
-    // Too much data / timed out on the automatic default → try the next shorter range.
-    if ((e.tooBig || e.timeout) && !e.fatal && !negState.rangeSet && negStepDown()) return;
     showEl("negLoading", false);
     const el = document.getElementById("negError"); el.hidden = false;
     el.innerHTML = '<div class="big">Couldn\u2019t load search terms</div>' + escapeHtml(e.message || "Please try again.") +
-      ((e.tooBig || e.timeout) && negState.rangeSet ? "<br>Try a shorter date range." : "");
+      ((e.tooBig || e.timeout) ? "<br>Try a shorter date range." : "");
   }
 }
 // Move the automatic default one step shorter for this account and reload. False if already shortest.
-function negStepDown() {
-  const from = negState.dateRange, step = negAutoStep(GLOBAL_ACCOUNT);
-  if (step >= NEG_AUTO_CHAIN.length - 1) return false;
-  negAutoStep(GLOBAL_ACCOUNT, step + 1);
-  negState.dateRange = NEG_AUTO_CHAIN[step + 1];
-  if (!negState.autoNote) negState.autoFrom = negRangeName(from); // keep naming the range we started from
-  negState.autoNote = negState.autoFrom + " was too much data for this account, so this shows " + negRangeName(negState.dateRange) + ". Choose a longer range above to try again.";
-  syncNegDateSelect();
-  loadNegatives();
-  return true;
-}
-
 // Combine source rows to the current level, then apply the filters.
 function negViewRows() {
   const f = negState.filters, pick = getCampPickerValue();
@@ -9413,6 +9083,82 @@ function exportNegatives(fmt) {
   exportMatrix(fmt, "suggested-negatives-" + new Date().toISOString().slice(0, 10), "Suggested Negatives", header, data);
 }
 
+/* ---------- Top bar date range ----------
+   One date range for the whole app. Picking one applies it everywhere (SHARED_DATE_RANGE, saved and
+   synced) and reloads the page in view. Pages that don't use a date range hide it. */
+const DATE_PAGES = new Set(["campaigns", "allaccounts", "reporting", "adcopy", "landingpages", "callouts", "geocoverage",
+  "locations", "cannibalization", "negatives", "ngrams", "adschedule"]);
+function syncTopDate() {
+  const wrap = document.getElementById("topDateWrap");
+  if (!wrap) return;
+  wrap.hidden = !signedIn || !DATE_PAGES.has(currentHashPage());
+  syncDateSelectEl("topDateSelect", SHARED_DATE_RANGE);
+}
+// Reload the page in view for the new range (the others reload when next opened).
+function refreshDatePage() {
+  const p = currentHashPage();
+  if (p === "campaigns") { if (state.compareEnabled) updateCompareUI(); loadCampaigns(); }
+  else if (p === "allaccounts") loadAllAccounts();
+  else if (p === "reporting") loadReporting();
+  else if (p === "adcopy") loadAdCopy(GLOBAL_ACCOUNT);
+  else if (p === "landingpages") loadLandingPages(GLOBAL_ACCOUNT);
+  else if (p === "callouts") loadCallouts(false);
+  else if (p === "geocoverage") loadGeoCoverage(GLOBAL_ACCOUNT);
+  else if (p === "locations") loadLocations();
+  else if (p === "cannibalization") loadCannibalization(false);
+  else if (p === "negatives") loadNegatives();
+  else if (p === "ngrams") loadNgrams();
+  else if (p === "adschedule") loadAdSchedule();
+}
+async function onTopDateChange() {
+  const sel = document.getElementById("topDateSelect"), val = sel.value;
+  if (val === "customApplied") return; // already the range in use
+  if (val === "custom") {
+    state.calendarTarget = "top";
+    state.calendarFromDate = new Date(); state.calendarToDate = new Date();
+    document.getElementById("calendarTitle").textContent = "Custom date range";
+    renderCalendar("from"); renderCalendar("to");
+    document.getElementById("customDateModal").setAttribute("open", "");
+    return;
+  }
+  const r = DATE_PRESET_MAP[val];
+  if (!r) return;
+  if (r.type === "allTime" && !calKnownMin()) { sel.disabled = true; try { await calLoadFirstDates(); } catch {} sel.disabled = false; }
+  setSharedDateRange(r);
+  refreshDatePage();
+}
+
+/* ---------- Signed-in person (bottom of the menu) ---------- */
+function signOut() { try { sessionStorage.removeItem("dataCache_v1"); } catch (e) {} location.href = "/api/logout"; }
+function nameFromEmail(email) {
+  const local = String(email || "").split("@")[0].replace(/[0-9]+$/, "");
+  return local.split(/[._-]+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") || email || "";
+}
+async function loadNavUser() {
+  const box = document.getElementById("navUser"); if (!box || box.dataset.loaded) return;
+  box.dataset.loaded = "1";
+  let me = null;
+  try { me = JSON.parse(sessionStorage.getItem("me_v1") || "null"); } catch {}
+  if (!me) {
+    try { const r = await fetch("/api/me", { credentials: "same-origin" }); const d = await r.json(); if (r.ok && d.email) { me = d; try { sessionStorage.setItem("me_v1", JSON.stringify(d)); } catch {} } } catch {}
+  }
+  const name = (me && me.name) || nameFromEmail(me && me.email) || "Signed in";
+  const email = (me && me.email) || "";
+  document.getElementById("navUserName").textContent = name;
+  document.getElementById("navUserMail").textContent = email || "Google account";
+  document.getElementById("navUserMenuHead").textContent = email ? "Signed in as " + email : "Signed in with Google";
+  const av = document.getElementById("navUserAv");
+  av.innerHTML = me && me.picture ? '<img src="' + escapeHtml(me.picture) + '" alt="" referrerpolicy="no-referrer">' : escapeHtml(name.charAt(0).toUpperCase());
+  document.getElementById("navUserBtn").title = email ? name + " \u00b7 " + email : name;
+  box.hidden = false;
+}
+(function wireNavUser() {
+  const btn = document.getElementById("navUserBtn"), menu = document.getElementById("navUserMenu");
+  btn.addEventListener("click", e => { e.stopPropagation(); const open = menu.hidden; closeAllMenus(); menu.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) menu.querySelector("button").focus(); });
+  menu.addEventListener("click", e => e.stopPropagation());
+  menu.addEventListener("keydown", e => { if (e.key === "Escape") { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); btn.focus(); } });
+})();
+
 /* ============================ Ngrams (Keywords & Negatives tab) ============================ */
 // /api/ngrams returns 1-, 2- and 3-word phrases with the summed metrics of every search term that
 // contains them (for the account, or the campaign picked in the top bar). The size switch and
@@ -9463,21 +9209,6 @@ function ngCampaignId() {
 }
 const ngKey = () => GLOBAL_ACCOUNT + "|" + rangeToGAQL(SHARED_DATE_RANGE) + "|" + ngCampaignId();
 
-function onNgDateRangeChange() {
-  const val = document.getElementById("ngDateSelect").value;
-  if (val === "customApplied") return;
-  if (val === "custom") {
-    state.calendarTarget = "ng";
-    state.calendarFromDate = new Date(); state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from"); renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-    return;
-  }
-  setSharedDateRange(DATE_PRESET_MAP[val]);
-  loadNgrams();
-}
-
 function initNgrams() {
   document.getElementById("ngSignedOut").hidden = signedIn;
   document.getElementById("ngSignedIn").hidden = !signedIn;
@@ -9503,7 +9234,7 @@ function initNgrams() {
     updateNgFilterCount();
   }
   document.getElementById("ngSizeLabel").textContent = NG_SIZES.find(([n]) => n === ngState.size)[1];
-  syncDateSelectEl("ngDateSelect", SHARED_DATE_RANGE);
+  syncTopDate();
   if (GLOBAL_ACCOUNT === "ALL") {
     document.getElementById("ngControls").hidden = true;
     ["ngLoading", "ngTable", "ngError", "ngEmpty", "ngWarn", "ngSummary", "ngPagination"].forEach(id => showEl(id, false));
@@ -9696,21 +9427,6 @@ try {
 } catch {}
 const schKey = () => GLOBAL_ACCOUNT + "|" + rangeToGAQL(SHARED_DATE_RANGE);
 
-function onSchDateRangeChange() {
-  const val = document.getElementById("schDateSelect").value;
-  if (val === "customApplied") return;
-  if (val === "custom") {
-    state.calendarTarget = "sch";
-    state.calendarFromDate = new Date(); state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from"); renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-    return;
-  }
-  setSharedDateRange(DATE_PRESET_MAP[val]);
-  loadAdSchedule();
-}
-
 function initAdSchedule() {
   document.getElementById("schSignedOut").hidden = signedIn;
   document.getElementById("schSignedIn").hidden = !signedIn;
@@ -9733,7 +9449,7 @@ function initAdSchedule() {
     document.getElementById("schColsCount").textContent = schState.visible.size;
   }
   document.getElementById("schBreakLabel").textContent = SCH_BREAKS.find(([id]) => id === schState.breakdown)[1];
-  syncDateSelectEl("schDateSelect", SHARED_DATE_RANGE);
+  syncTopDate();
   if (GLOBAL_ACCOUNT === "ALL") {
     document.getElementById("schControls").hidden = true;
     ["schLoading", "schTable", "schError", "schEmpty", "schPagination"].forEach(id => showEl(id, false));
@@ -9946,7 +9662,7 @@ function initAdCopy() {
     heatBtn.addEventListener("click", e => { e.stopPropagation(); acState.heatmap = !acState.heatmap; heatBtn.classList.toggle("toggled", acState.heatmap); heatBtn.setAttribute("aria-pressed", acState.heatmap ? "true" : "false"); persistUi("adcopy", acState); renderAdCopyTable(); });
     heatBtn.classList.toggle("toggled", !!acState.heatmap); heatBtn.setAttribute("aria-pressed", acState.heatmap ? "true" : "false");
 
-    syncAcDateSelect();
+    syncTopDate();
     restoreAcFilters();
     updateAcFilterCount();
   }
@@ -10345,29 +10061,10 @@ function initGeoCoverage() {
       document.addEventListener("mousemove", onMove); document.addEventListener("mouseup", onUp);
     });
   }
-  syncGeoDateSelect();
+  syncTopDate();
   if (geoState.loadedAccount !== GLOBAL_ACCOUNT) loadGeoCoverage(GLOBAL_ACCOUNT);
   else renderGeoCoverage();
 }
-
-function onGeoDateRangeChange() {
-  const val = document.getElementById("geoDateSelect").value;
-  if (val === "customApplied") return;
-  if (val === "custom") {
-    state.calendarTarget = "geo";
-    state.calendarFromDate = new Date();
-    state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from");
-    renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-  } else {
-    setSharedDateRange(DATE_PRESET_MAP[val]);
-    loadGeoCoverage(GLOBAL_ACCOUNT);
-  }
-}
-
-function syncGeoDateSelect() { syncDateSelectEl("geoDateSelect", geoState.dateRange); }
 
 
 
@@ -10574,7 +10271,7 @@ function initLocations() {
       document.addEventListener("mousemove", onMove); document.addEventListener("mouseup", onUp);
     });
   }
-  syncDateSelectEl("locDateSelect", SHARED_DATE_RANGE);
+  syncTopDate();
   if (GLOBAL_ACCOUNT === "ALL") {
     document.getElementById("locControls").hidden = true;
     ["locLoading", "locLayout", "locError", "locWarn"].forEach(id => showEl(id, false));
@@ -10587,21 +10284,6 @@ function initLocations() {
   if (locState.loadedKey !== key) loadLocations();
   else { renderLocations(); locStartGeocode(); }
 }
-function onLocDateRangeChange() {
-  const val = document.getElementById("locDateSelect").value;
-  if (val === "customApplied") return;
-  if (val === "custom") {
-    state.calendarTarget = "loc";
-    state.calendarFromDate = new Date(); state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from"); renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-  } else {
-    setSharedDateRange(DATE_PRESET_MAP[val]);
-    loadLocations();
-  }
-}
-
 async function loadLocations() {
   if (GLOBAL_ACCOUNT === "ALL") { initLocations(); return; }
   const key = GLOBAL_ACCOUNT + "|" + locState.level + "|" + dateRangeToGAQL(SHARED_DATE_RANGE);
@@ -11142,29 +10824,13 @@ const CO_VIEW_LEVELS = [["account", "Account-level"], ["campaign", "Campaign-lev
 const coState = { rows: [], viewLevel: "account", sort: { key: "impressions", dir: "desc" }, columnWidths: {}, currentPage: 1, pageSize: 25, visible: null, heatmap: false, loadedKey: null,
   filters: { level: new Set(["Account", "Campaign", "Ad group"]), campStatus: new Set(["Enabled"]), agStatus: new Set(["Enabled"]) } };
 try { const p = uiGet("callouts"); if (p) { if (p.sort) coState.sort = p.sort; if (p.columnWidths) coState.columnWidths = p.columnWidths; if (p.pageSize) coState.pageSize = p.pageSize; if (typeof p.heatmap === "boolean") coState.heatmap = p.heatmap; if (CO_VIEW_LEVELS.some(([id]) => id === p.viewLevel)) coState.viewLevel = p.viewLevel; } } catch {}
-function syncCoDateSelect() { syncDateSelectEl("coDateSelect", SHARED_DATE_RANGE); }
 function initCallouts() {
   document.getElementById("coSignedOut").hidden = signedIn;
   document.getElementById("coSignedIn").hidden = !signedIn;
   if (!signedIn) return;
-  syncCoDateSelect();
+  syncTopDate();
   wireCoToolbar();
   loadCallouts(false);
-}
-function onCoDateRangeChange() {
-  const val = document.getElementById("coDateSelect").value;
-  if (val === "customApplied") return;
-  if (val === "custom") {
-    state.calendarTarget = "co";
-    state.calendarFromDate = new Date();
-    state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from"); renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-  } else {
-    setSharedDateRange(DATE_PRESET_MAP[val]);
-    loadCallouts(false);
-  }
 }
 function wireCoToolbar() {
   const btn = document.getElementById("coFiltersBtn");
@@ -11446,12 +11112,11 @@ const cannState = { terms: [], rows: [], sort: { key: "impressions", dir: "desc"
   filterPriority: new Set([3, 2, 1]) };
 const CANN_PRI_BOXES = [["cannPriHigh", 3], ["cannPriMedium", 2], ["cannPriLow", 1], ["cannPriResolved", 0]];
 try { const p = uiGet("cannibalization"); if (p) { if (p.sort && CANN_COL_KEYS.includes(p.sort.key)) cannState.sort = p.sort; if (p.columnWidths) cannState.columnWidths = p.columnWidths; if (p.pageSize) cannState.pageSize = p.pageSize; if (p.autoCampsWidth) cannState.autoCampsWidth = p.autoCampsWidth; if (p.hideResolved === false) cannState.filterPriority.add(0); if (typeof p.heatmap === "boolean") cannState.heatmap = p.heatmap; } } catch {}
-function syncCannDateSelect() { syncDateSelectEl("cannDateSelect", SHARED_DATE_RANGE); }
 function initCannibalization() {
   document.getElementById("cannSignedOut").hidden = signedIn;
   document.getElementById("cannSignedIn").hidden = !signedIn;
   if (!signedIn) return;
-  syncCannDateSelect();
+  syncTopDate();
   wireCannToolbar();
   loadCannibalization(false);
 }
@@ -11518,22 +11183,6 @@ function updateCannFilterCount() {
   const n = cannState.filterCampaignStatus.size + (cannState.filterImpValue > 0 ? 1 : 0) + (pri > 0 && pri < CANN_PRI_BOXES.length ? 1 : 0);
   const el = document.getElementById("cannFilterCount");
   if (n > 0) { el.textContent = n; el.hidden = false; } else { el.hidden = true; }
-}
-function onCannDateRangeChange() {
-  const val = document.getElementById("cannDateSelect").value;
-  if (val === "customApplied") return;
-  if (val === "custom") {
-    state.calendarTarget = "cann";
-    state.calendarFromDate = new Date();
-    state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from");
-    renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-  } else {
-    setSharedDateRange(DATE_PRESET_MAP[val]);
-    loadCannibalization(false);
-  }
 }
 // force = true re-fetches (Refresh button). Otherwise the last result is reused while the
 // account and date range are unchanged, so navigating away and back doesn't re-fetch.
