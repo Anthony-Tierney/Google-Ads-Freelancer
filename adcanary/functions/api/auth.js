@@ -11,7 +11,9 @@ export async function onRequestGet(context) {
     client_id: env.GOOGLE_CLIENT_ID,
     redirect_uri: env.OAUTH_REDIRECT_URI,
     response_type: "code",
-    scope: "https://www.googleapis.com/auth/adwords",
+    // openid + email identify the person (a stable Google user ID), so their AdCanary settings can
+    // follow them across devices (see /api/prefs).
+    scope: "openid email https://www.googleapis.com/auth/adwords",
     access_type: "offline", // ask for a refresh token
     prompt: "consent", // ensure a refresh token is returned
     state,
