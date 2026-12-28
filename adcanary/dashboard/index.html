@@ -1107,6 +1107,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -1392,6 +1393,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -1479,6 +1481,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -1666,6 +1669,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -1846,6 +1850,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -1974,6 +1979,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -2096,6 +2102,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -2305,6 +2312,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -2450,6 +2458,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -2572,6 +2581,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -2683,6 +2693,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -2799,6 +2810,7 @@
                 <option value="thisMonth">This Month</option>
                 <option value="lastMonth">Last Month</option>
                 <option value="thisYear">This Year</option>
+                <option value="last12Months">Last 12 Months</option>
                 <option value="custom">Custom...</option>
               </select>
             </div>
@@ -3182,8 +3194,143 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
+  <style>
+    .prefs-signin-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 900; display: flex; align-items: center; gap: 12px;
+      max-width: calc(100vw - 32px); padding: 10px 12px 10px 16px; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+      border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.16); font-size: 13.5px; }
+    .prefs-signin-bar .btn-primary { padding: 6px 12px; font-size: 13px; white-space: nowrap; text-decoration: none; }
+    .prefs-signin-bar button { border: 0; background: none; font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; padding: 2px 4px; }
+  </style>
 
 <script>
+/* ============================ Settings sync across devices ============================
+   Your choices (date range, graph period, columns, filters, saved views, menu sections, dark mode …)
+   are saved on the server against your Google sign-in (/api/prefs), so another device picks them up.
+   Every save still goes to this browser first, exactly as before; anything written to one of the
+   keys below is sent to the server a few seconds later. Each setting carries the server's time of
+   its last change, and the newest wins setting by setting. Column widths you drag, the selected
+   account, cached data and logos stay on each device. */
+const PREFS_SYNC_KEYS = new Set(["uiPrefs_v1", "tableColumnVisible_v1", "tableColumnOrder_v1", "sharedDateRange", "page_filters_v1",
+  "campaign_reporting_views_v1", "campaign_reporting_filters_v1", "campaign_reporting_viewstate_v1", "adcanary_acc_views",
+  "navOpenSections", "kwnegTab", "dashboardDarkMode", "repRangeDefaulted_v1"]);
+const prefsSync = { meta: { t: {}, h: {} }, dirty: new Set(), early: new Set(), pulled: false, applying: false, off: false, timer: null, loadedAt: Date.now() };
+try { const m = JSON.parse(localStorage.getItem("prefsSync_meta_v1") || "null"); if (m && m.t && m.h) prefsSync.meta = m; } catch {}
+const prefsHash = str => { let h = 5381; const x = String(str); for (let i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return String(h); };
+// uiPrefs also holds each table's dragged column widths, which depend on the screen: those stay local.
+function prefsPack(k, raw) {
+  if (raw == null || k !== "uiPrefs_v1") return raw;
+  try { const o = JSON.parse(raw) || {}; const out = {}; for (const t in o) { const c = Object.assign({}, o[t]); delete c.columnWidths; out[t] = c; } return JSON.stringify(out); } catch { return raw; }
+}
+function prefsUnpack(k, serverVal, localRaw) {
+  if (serverVal == null || k !== "uiPrefs_v1") return serverVal;
+  try {
+    const sv = JSON.parse(serverVal) || {}, lv = JSON.parse(localRaw || "{}") || {};
+    for (const t in lv) if (lv[t] && lv[t].columnWidths) { sv[t] = sv[t] || {}; sv[t].columnWidths = lv[t].columnWidths; }
+    return JSON.stringify(sv);
+  } catch { return serverVal; }
+}
+function prefsSaveMeta() { try { prefsSync.origSet.call(localStorage, "prefsSync_meta_v1", JSON.stringify(prefsSync.meta)); } catch {} }
+(function hookStorage() {
+  try {
+    const proto = Storage.prototype, set = proto.setItem, rem = proto.removeItem;
+    prefsSync.origSet = set; prefsSync.origRemove = rem;
+    // While a reload is pending to show another device's settings, this page's own (older) copies
+    // must not overwrite them, so writes to synced settings are dropped until it reloads.
+    const frozen = (st, k) => prefsSync.frozen && st === window.localStorage && PREFS_SYNC_KEYS.has(k);
+    proto.setItem = function (k, v) { if (frozen(this, k)) return; set.call(this, k, v); if (this === window.localStorage) prefsMark(k); };
+    proto.removeItem = function (k) { if (frozen(this, k)) return; rem.call(this, k); if (this === window.localStorage) prefsMark(k); };
+  } catch { /* no storage: nothing to sync */ }
+})();
+function prefsMark(k) {
+  if (prefsSync.applying || prefsSync.off || !PREFS_SYNC_KEYS.has(k)) return;
+  if (!prefsSync.pulled) { prefsSync.early.add(k); return; } // decided once the server's copy is in
+  prefsSync.dirty.add(k);
+  clearTimeout(prefsSync.timer);
+  prefsSync.timer = setTimeout(prefsPush, 3000);
+}
+async function prefsPush(keepalive) {
+  if (prefsSync.off || !prefsSync.pulled || !prefsSync.dirty.size) return;
+  const changes = {}, hashes = {};
+  for (const k of prefsSync.dirty) {
+    let raw = null; try { raw = localStorage.getItem(k); } catch {}
+    const packed = prefsPack(k, raw), h = prefsHash(packed);
+    if (h === prefsSync.meta.h[k]) { prefsSync.dirty.delete(k); continue; } // e.g. only a column width changed
+    changes[k] = packed; hashes[k] = h;
+  }
+  if (!Object.keys(changes).length) return;
+  const sent = Object.keys(changes);
+  try {
+    const res = await fetch("/api/prefs", { method: "PUT", credentials: "same-origin", keepalive: !!keepalive, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ changes }) });
+    const d = await res.json().catch(() => ({}));
+    if (d.needsSignIn) { prefsNeedSignIn(); return; }
+    if (res.status === 401) { prefsSync.off = true; return; } // signed out
+    if (!res.ok || !d.t) throw new Error();
+    sent.forEach(k => { if (d.t[k]) { prefsSync.meta.t[k] = d.t[k]; prefsSync.meta.h[k] = hashes[k]; } prefsSync.dirty.delete(k); });
+    prefsSaveMeta();
+  } catch {
+    clearTimeout(prefsSync.timer);
+    prefsSync.timer = setTimeout(prefsPush, 30000); // try again later; this browser keeps its copy meanwhile
+  }
+}
+// Called once signed in: bring in changes made on other devices, then upload anything only this browser has.
+async function prefsSyncStart() {
+  if (prefsSync.started) return;
+  prefsSync.started = true;
+  let d = null;
+  let status = 0;
+  try { const res = await fetch("/api/prefs", { credentials: "same-origin" }); status = res.status; d = await res.json(); if (!res.ok) d = null; } catch {}
+  if (status === 401) { prefsSync.started = false; return; } // not signed in yet: the sign-in step calls this again
+  if (!d) { prefsSync.pulled = true; prefsSync.early.forEach(k => prefsMark(k)); prefsSync.early.clear(); return; } // offline / server issue: carry on locally
+  if (d.needsSignIn) { prefsSync.off = true; prefsNeedSignIn(); return; }
+  const server = d.prefs || {};
+  let changed = false;
+  prefsSync.applying = true;
+  for (const k of PREFS_SYNC_KEYS) {
+    const sv = server[k];
+    if (!sv || !(sv.t > (prefsSync.meta.t[k] || 0))) continue;
+    let local = null; try { local = localStorage.getItem(k); } catch {}
+    const next = prefsUnpack(k, sv.v, local);
+    if (next !== local) {
+      try { if (next == null) localStorage.removeItem(k); else localStorage.setItem(k, next); } catch {}
+      changed = true;
+    }
+    prefsSync.meta.t[k] = sv.t; prefsSync.meta.h[k] = prefsHash(sv.v);
+    prefsSync.early.delete(k); // the newer saved choice beats a default this page set while starting up
+  }
+  prefsSync.applying = false;
+  prefsSaveMeta();
+  prefsSync.pulled = true;
+  // Settings only this browser has (first sync from here), and real changes made while loading.
+  for (const k of PREFS_SYNC_KEYS) { let has = false; try { has = localStorage.getItem(k) != null; } catch {} if (has && !server[k] && !prefsSync.meta.h[k]) prefsSync.dirty.add(k); }
+  prefsSync.early.forEach(k => prefsSync.dirty.add(k)); prefsSync.early.clear();
+  if (prefsSync.dirty.size) { clearTimeout(prefsSync.timer); prefsSync.timer = setTimeout(prefsPush, 1500); }
+  if (changed) {
+    // The page read its settings when it started, so reload once to show the ones from your other device.
+    let recent = 0; try { recent = +sessionStorage.getItem("prefsReloadedAt") || 0; } catch {}
+    if (Date.now() - prefsSync.loadedAt < 8000 && Date.now() - recent > 15000) {
+      try { sessionStorage.setItem("prefsReloadedAt", String(Date.now())); } catch {}
+      prefsSync.frozen = true; // nothing on this page may overwrite them before the reload
+      location.reload();
+    } else if (typeof showToast === "function") showToast("Settings changed on another device \u2014 reload to see them.");
+  }
+}
+function prefsNeedSignIn() {
+  prefsSync.off = true;
+  let seen = null; try { seen = sessionStorage.getItem("prefsSignInNotice"); } catch {}
+  if (seen) return;
+  const bar = document.createElement("div");
+  bar.className = "prefs-signin-bar";
+  bar.innerHTML = '<span>Sign in again once to keep your settings in step across all your devices.</span>' +
+    '<a class="btn-primary" href="/api/auth">Sign in again</a><button type="button" aria-label="Dismiss">\u00d7</button>';
+  bar.querySelector("button").addEventListener("click", () => { bar.remove(); try { sessionStorage.setItem("prefsSignInNotice", "1"); } catch {} });
+  document.body.appendChild(bar);
+}
+// Ask for the saved settings straight away (before the page has drawn much), so that if another
+// device changed something the one reload happens as early as possible. Signed out → just a 401.
+prefsSyncStart();
+// Leaving the page: send anything still waiting.
+addEventListener("pagehide", () => { if (prefsSync.dirty.size) prefsPush(true); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && prefsSync.dirty.size) prefsPush(true); });
 const CURRENCY = "GBP", LOCALE = "en-GB";
 const VIEWS_KEY = "campaign_reporting_views_v1";
 const DARK_MODE_KEY = "dashboardDarkMode";
@@ -3611,6 +3758,10 @@ function dateRangeToGAQL(r) {
     const lastDay = new Date(now.getFullYear(), now.getMonth(), 0);
     return "segments.date >= '" + formatDateForGAQL(lastMonth) + "' AND segments.date <= '" + formatDateForGAQL(lastDay) + "'";
   }
+  if (r.type === "last12Months") {
+    const now = new Date();
+    return "segments.date >= '" + formatDateForGAQL(last12Start(now)) + "' AND segments.date <= '" + formatDateForGAQL(now) + "'";
+  }
   if (r.type === "thisYear") {
     const now = new Date();
     return "segments.date >= '" + formatDateForGAQL(new Date(now.getFullYear(), 0, 1)) + "' AND segments.date <= '" + formatDateForGAQL(now) + "'";
@@ -3634,7 +3785,10 @@ const DATE_PRESET_MAP = {
   "thisMonth": { label: "This Month", type: "thisMonth" },
   "lastMonth": { label: "Last Month", type: "lastMonth" },
   "thisYear": { label: "This Year", type: "thisYear" },
+  // The current month plus the 11 before it, so a monthly graph shows 12 whole bars (the last one month to date).
+  "last12Months": { label: "Last 12 Months", type: "last12Months" },
 };
+const last12Start = d => new Date(d.getFullYear(), d.getMonth() - 11, 1);
 
 function onLpDateRangeChange() {
   const val = document.getElementById("lpDateSelect").value;
@@ -3694,6 +3848,9 @@ function getCurrentPeriodDates() {
   }
   if (r.type === "thisYear") {
     return { start: new Date(today.getFullYear(), 0, 1), end: today };
+  }
+  if (r.type === "last12Months") {
+    return { start: last12Start(today), end: today };
   }
   if (r.from && r.to) {
     return { start: parseGAQLDate(r.from), end: parseGAQLDate(r.to) };
@@ -4258,6 +4415,7 @@ function syncDateSelectEl(selectId, r) {
   } else if (r && r.type === "thisMonth") sel.value = "thisMonth";
   else if (r && r.type === "lastMonth") sel.value = "lastMonth";
   else if (r && r.type === "thisYear") sel.value = "thisYear";
+  else if (r && r.type === "last12Months") sel.value = "last12Months";
   else sel.value = ({ 1: "yesterday", 7: "7days", 14: "14days", 30: "30days" })[r ? r.days : 30] || "30days";
 }
 
@@ -4783,6 +4941,14 @@ function initReporting() {
   document.getElementById("repSignedOut").hidden = signedIn;
   document.getElementById("repSignedIn").hidden = !signedIn;
   if (!signedIn) return;
+  // Default date range: the very first time Performance Overview opens in this browser it switches
+  // to Last 12 Months. After that the range is never reset: whatever is picked (a preset or a custom
+  // range) is saved and still there next time, even after the browser is closed.
+  let seen = null; try { seen = localStorage.getItem("repRangeDefaulted_v1"); } catch {}
+  if (!seen) {
+    try { localStorage.setItem("repRangeDefaulted_v1", "1"); } catch {}
+    if (SHARED_DATE_RANGE.type !== "last12Months") setSharedDateRange(DATE_PRESET_MAP.last12Months);
+  }
   syncRepDateSelect();
   populateAccCampaignFilter();
   // Ensure the picker has this account's campaigns. loadCampaigns re-populates the picker
@@ -4917,7 +5083,9 @@ try {
   const p = uiGet("reporting");
   if (p && p.seriesTypes) repSeriesType = p.seriesTypes;
   if (p && typeof p.showLabels === "boolean") repShowLabels = p.showLabels;
-  if (p && ["day", "week", "month", "quarter"].includes(p.granularity)) repGranularity = p.granularity;
+  // Month by default; once someone picks another period it's remembered for good (this browser).
+  // ("graphPeriod" replaces the older "granularity" setting, so everyone starts on Month once.)
+  if (p && ["day", "week", "month", "quarter"].includes(p.graphPeriod)) repGranularity = p.graphPeriod;
   if (p && "selected" in p) {
     const valid = k => k == null || REP_METRICS.some(m => m.key === k);
     if (valid(p.selected) && valid(p.second)) { repSelectedMetric = p.selected; repSecondMetric = p.selected ? p.second : null; }
@@ -4953,6 +5121,7 @@ function repRangeBounds() {
   if (r.type === "thisMonth") return { start: new Date(today.getFullYear(), today.getMonth(), 1), end: today };
   if (r.type === "lastMonth") return { start: new Date(today.getFullYear(), today.getMonth() - 1, 1), end: new Date(today.getFullYear(), today.getMonth(), 0) };
   if (r.type === "thisYear") return { start: new Date(today.getFullYear(), 0, 1), end: today };
+  if (r.type === "last12Months") return { start: last12Start(today), end: today };
   const days = r.days || 30;
   const end = new Date(today); end.setDate(today.getDate() - 1);
   const start = new Date(today); start.setDate(today.getDate() - days);
@@ -4984,7 +5153,7 @@ function selectRepMetric(key) {
 }
 function onRepGranChange() {
   repGranularity = document.getElementById("repGranSelect").value;
-  uiSave("reporting", { granularity: repGranularity });
+  uiSave("reporting", { graphPeriod: repGranularity });
   renderReportingChart();
 }
 
@@ -5939,6 +6108,7 @@ async function init() {
         showApp(ACCOUNTS);
         routeFromHash();
         updateCannWarning(); setTimeout(cannBackgroundCheck, 2500);
+        prefsSyncStart();
         updateBpNavWarning();
         updateUnderspendNavWarning();
         updateAssetsNavWarning();
@@ -5963,6 +6133,7 @@ async function init() {
     showApp(data.accounts);
     routeFromHash();
     updateCannWarning(); setTimeout(cannBackgroundCheck, 2500);
+    prefsSyncStart();
     saveDataCache(); // cache the account list right away
     loadBudgetPacing(false);  // background load so the side-nav pace warning is accurate
     loadAudit(false);         // background load so the Policy Issues nav icon (smiley / triangle) is accurate
@@ -6778,6 +6949,9 @@ function rangeToGAQL(r) {
   }
   if (r.type === "thisYear") {
     return "segments.date >= '" + formatDateForGAQL(new Date(today.getFullYear(), 0, 1)) + "' AND segments.date <= '" + formatDateForGAQL(today) + "'";
+  }
+  if (r.type === "last12Months") {
+    return "segments.date >= '" + formatDateForGAQL(last12Start(today)) + "' AND segments.date <= '" + formatDateForGAQL(today) + "'";
   }
   if (r.from && r.to) return "segments.date >= '" + r.from + "' AND segments.date <= '" + r.to + "'";
   if (r.days === 1) return "YESTERDAY";
