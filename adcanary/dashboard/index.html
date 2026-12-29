@@ -510,7 +510,19 @@
     max-width: calc(100vw - 24px); background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
     box-shadow: 0 12px 32px rgba(0,0,0,.16); overflow: hidden; }
   .top-date-pop[hidden] { display: none; }
-  .tdp-presets { flex: none; width: 168px; padding: 10px 0; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  .tdp-left { flex: none; width: 188px; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  .tdp-presets { padding: 10px 0; display: flex; flex-direction: column; }
+  .tdp-compare { margin-top: auto; padding: 12px 16px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .tdp-cmp-row { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; color: var(--ink); cursor: pointer; }
+  .tdp-switch { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; margin: 0; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; flex: none; }
+  .tdp-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+  .tdp-switch:checked { background: var(--accent); }
+  .tdp-switch:checked::after { transform: translateX(14px); }
+  .tdp-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tdp-compare select { width: 100%; font-size: 13px; padding: 6px 8px; }
+  .tdp-cmp-dates { font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .tdp-cmp-dates:empty { display: none; }
+  .top-cmp-text { position: absolute; top: 100%; right: 2px; margin-top: 2px; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
   .tdp-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 16px; border: 0; background: none;
     font: inherit; font-size: 13.5px; color: var(--ink); text-align: left; cursor: pointer; white-space: nowrap; }
   .tdp-item:hover, .tdp-item:focus-visible { background: var(--line-soft); outline: none; }
@@ -520,13 +532,22 @@
   .tdp-sep { height: 1px; margin: 6px 0; background: var(--line); }
   .tdp-cal .calendar-content { box-shadow: none; border-radius: 0; padding: 18px 20px; max-width: none; }
   .tdp-cal .cal-top { display: none; }
-  .tdp-cal .cal2 { width: 620px; max-width: calc(100vw - 24px - 170px); }
+  .tdp-cal { max-height: calc(100vh - 100px); overflow-y: auto; }
+  .tdp-cal .cal2 { width: 330px; max-width: calc(100vw - 24px - 190px); }
+  /* Months one above the other, as in Google Ads; both arrows sit on the top month. */
+  .tdp-cal .cal-months { grid-template-columns: 1fr; gap: 14px; }
+  .tdp-cal .cal-months .cal-month + .cal-month { display: block; }
+  .tdp-cal .cal-nav-narrow { display: block; }
+  .tdp-cal .cal-month + .cal-month .cal-mhead .cal-nav { visibility: hidden; }
+  .tdp-cal .cal-body { min-height: 0; }
   @media (max-width: 760px) {
     .top-date-pop { position: fixed; left: 12px; right: 12px; max-width: none; flex-direction: column; max-height: calc(100vh - 24px); overflow-y: auto; }
-    .tdp-presets { width: auto; flex-direction: row; flex-wrap: wrap; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .tdp-left { width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    .tdp-presets { flex-direction: row; flex-wrap: wrap; padding: 8px; }
+    .tdp-cal { max-height: none; overflow: visible; }
     .tdp-item { width: auto; padding: 6px 10px; border-radius: 6px; }
     .tdp-item svg, .tdp-sep { display: none; }
-    .tdp-cal .cal2 { max-width: calc(100vw - 24px); }
+    .tdp-cal .cal2 { width: auto; max-width: none; }
   }
   .topbar-refresh { position: relative; align-items: center; }
   .topbar-refresh .last-refresh { position: absolute; top: 100%; left: 0; margin-top: 1px; white-space: nowrap; }
@@ -1170,8 +1191,23 @@
             <span id="topDateText">Last 30 Days</span>
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke-width="1.5"><path d="M4 6l4 4 4-4"/></svg>
           </button>
+          <div class="top-cmp-text" id="topCmpText" hidden></div>
           <div class="top-date-pop" id="topDatePop" role="dialog" aria-label="Date range" hidden>
-            <div class="tdp-presets" id="tdpPresets" role="listbox" aria-label="Preset ranges"></div>
+            <div class="tdp-left">
+              <div class="tdp-presets" id="tdpPresets" role="listbox" aria-label="Preset ranges"></div>
+              <div class="tdp-compare" id="tdpCompare" hidden>
+                <label class="tdp-cmp-row">
+                  <span>Compare</span>
+                  <input type="checkbox" id="tdpCmpOn" class="tdp-switch" role="switch" />
+                </label>
+                <select id="tdpCmpMode" aria-label="Compare to" hidden>
+                  <option value="previous">Previous period</option>
+                  <option value="lastyear">Same period last year</option>
+                  <option value="custom">Custom…</option>
+                </select>
+                <div class="tdp-cmp-dates" id="tdpCmpDates"></div>
+              </div>
+            </div>
             <div class="tdp-cal" id="tdpCal"></div>
           </div>
         </div>
@@ -1198,21 +1234,6 @@
 
         <section id="signedIn" hidden>
           <div class="controls-row">
-            <div>
-              <label class="field-label">&nbsp;</label>
-              <div class="filters">
-                <button class="filters-btn" id="compareBtn" title="Compare to another period">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l6-6 4 4 6-6M14 7h6v6"/></svg>
-                  <span class="cmp-label">Compare</span>
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6l4 4 4-4"/></svg>
-                </button>
-                <div class="pop col-pop" id="comparePop" hidden>
-                  <button class="pop-row" data-cmp="off">No comparison</button>
-                  <button class="pop-row" data-cmp="previous">Previous period</button>
-                  <button class="pop-row" data-cmp="custom">Custom range…</button>
-                </div>
-              </div>
-            </div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters">
@@ -1470,22 +1491,6 @@
         </section>
         <section id="repSignedIn" hidden>
           <div class="controls-row">
-            <div>
-              <label class="field-label">&nbsp;</label>
-              <div class="filters">
-                <button class="filters-btn" id="accCompareBtn" title="Compare to another period">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l6-6 4 4 6-6M14 7h6v6"/></svg>
-                  <span class="acc-cmp-label">Compare</span>
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6l4 4 4-4"/></svg>
-                </button>
-                <div class="pop col-pop" id="accComparePop" hidden>
-                  <button class="pop-row" data-acccmp="off">No comparison</button>
-                  <button class="pop-row" data-acccmp="previous">Previous period</button>
-                  <button class="pop-row" data-acccmp="custom">Custom range…</button>
-                </div>
-                <div class="acc-cmp-dates" id="accCmpDates" hidden></div>
-              </div>
-            </div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters">
@@ -3953,7 +3958,8 @@ function calMonthHtml(first, isLeft, prevOk, nextOk) {
     '<button type="button" class="cal-title" data-zoom="months" data-year="' + y + '" title="Jump to another month or year">' + name + ' <span class="chev">\u25be</span></button>' +
     (isLeft ? '<span class="cal-nav-r"></span>' : "") + (!isLeft ? nav(1, nextOk, "Next month") : "") + "</div>";
   // On narrow screens only the left month shows, so it gets a "next" arrow too (hidden on wide screens).
-  h = h.replace('<span class="cal-nav-r"></span>', '<span class="cal-nav-narrow">' + nav(1, calAddMonths(first, 1) <= calMonthStart(calToday0()), "Next month") + "</span>");
+  const stacked = !!document.querySelector("#tdpCal #calBody");
+  h = h.replace('<span class="cal-nav-r"></span>', '<span class="cal-nav-narrow">' + nav(1, calAddMonths(first, stacked ? 2 : 1) <= calMonthStart(calToday0()), "Next month") + "</span>");
   h += '<div class="calendar-grid" role="grid">';
   ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach(d => { h += '<div class="day-header">' + d + "</div>"; });
   const lead = (new Date(y, m, 1).getDay() + 6) % 7; // Monday-first, as in Google Ads
@@ -4569,6 +4575,7 @@ function syncFilterDOM() {
 
 function updateCompareUI() {
   const btn = document.getElementById("compareBtn");
+  if (!btn) return;
   const label = btn.querySelector(".cmp-label");
   const cap = document.getElementById("compareCaption");
   if (!state.compareEnabled) {
@@ -6062,8 +6069,8 @@ function showApp(accounts) {
   document.getElementById("filtersMenu").addEventListener("click", e => e.stopPropagation());
 
   // Compare dropdown
-  const comparePop = document.getElementById("comparePop");
-  document.getElementById("compareBtn").addEventListener("click", e => { e.stopPropagation(); closeAllMenus(); comparePop.hidden = !comparePop.hidden; });
+  const comparePop = document.getElementById("comparePop") || document.createElement("div"); // retired page: no button any more
+  (document.getElementById("compareBtn") || document.createElement("button")).addEventListener("click", e => { e.stopPropagation(); closeAllMenus(); comparePop.hidden = !comparePop.hidden; });
   comparePop.addEventListener("click", e => e.stopPropagation());
   comparePop.querySelectorAll("[data-cmp]").forEach(b => b.addEventListener("click", () => {
     comparePop.hidden = true;
@@ -6935,19 +6942,6 @@ function wireAccountsControls() {
   ahBtn.classList.toggle("toggled", !!accState.heatmap); ahBtn.setAttribute("aria-pressed", accState.heatmap ? "true" : "false");
   filtersMenu.addEventListener("click", e => e.stopPropagation());
 
-  // Compare button — mirrors the campaigns page compare, but stored on accState
-  const accComparePop = document.getElementById("accComparePop");
-  document.getElementById("accCompareBtn").addEventListener("click", e => { e.stopPropagation(); const open = accComparePop.hidden; closeAllMenus(); if (open) accComparePop.hidden = false; });
-  accComparePop.addEventListener("click", e => e.stopPropagation());
-  accComparePop.querySelectorAll("[data-acccmp]").forEach(b => b.addEventListener("click", () => {
-    accComparePop.hidden = true;
-    const v = b.dataset.acccmp;
-    if (v === "off") { accState.compareEnabled = false; accState.comparePeriod = null; }
-    else if (v === "previous") { accState.compareEnabled = true; accState.comparePeriod = "previous"; }
-    else if (v === "custom") { openAccCompareCustom(); return; }
-    updateAccCompareUI(); persistUi("accounts", accState);
-    reloadAfterAccCompare();
-  }));
   updateAccCompareUI();
 
   syncAccColsCount();
@@ -6973,16 +6967,14 @@ function openAccCompareCustom() {
 }
 
 function updateAccCompareUI() {
-  const btn = document.getElementById("accCompareBtn");
-  const label = btn ? btn.querySelector(".acc-cmp-label") : null;
-  if (!label) return;
-  label.textContent = accState.compareEnabled ? "Comparing" : "Compare";
-  btn.classList.toggle("toggled", !!accState.compareEnabled);
-  const dates = document.getElementById("accCmpDates");
-  if (dates) {
-    if (accState.compareEnabled) { dates.textContent = "vs " + accCompareRangeLabel(); dates.hidden = false; }
-    else { dates.hidden = true; }
+  // Under the date button: what the range is being compared to (Performance Overview only).
+  const cap = document.getElementById("topCmpText");
+  if (cap) {
+    const show = accState.compareEnabled && currentHashPage() === "reporting";
+    cap.hidden = !show;
+    if (show) cap.textContent = "vs " + accCompareRangeLabel();
   }
+  if (typeof topDatePopOpen === "function" && topDatePopOpen()) renderTopCompare();
 }
 
 // Human-readable version of the comparison period (parsed from the GAQL range).
@@ -6997,6 +6989,12 @@ function accCompareRangeLabel() {
 function getAccCompareRange() {
   if (accState.comparePeriod === "custom" && accState.compareCustom) {
     return "segments.date >= '" + accState.compareCustom.from + "' AND segments.date <= '" + accState.compareCustom.to + "'";
+  }
+  if (accState.comparePeriod === "lastyear") {
+    // The same days a year earlier (29 Feb becomes 28 Feb).
+    const b = rangeBounds(accState.dateRange || SHARED_DATE_RANGE);
+    const back = d => { const x = new Date(d.getFullYear() - 1, d.getMonth(), d.getDate()); return x.getMonth() !== d.getMonth() ? new Date(d.getFullYear() - 1, d.getMonth() + 1, 0) : x; };
+    return "segments.date >= '" + formatDateForGAQL(back(b.start)) + "' AND segments.date <= '" + formatDateForGAQL(back(b.end)) + "'";
   }
   // Default: mirror the current date range, shifted back by the same number of days.
   let dr = accState.dateRange;
@@ -9127,6 +9125,7 @@ function syncTopDate() {
   const r = SHARED_DATE_RANGE || {};
   document.getElementById("topDateText").textContent = r.from && r.to ? prettyRangeLabel(r) : (r.label || "Last 30 Days");
   if (topDatePopOpen()) renderTopDatePresets();
+  if (typeof accState !== "undefined") updateAccCompareUI();
 }
 // Reload the page in view for the new range (the others reload when next opened).
 function refreshDatePage() {
@@ -9156,9 +9155,32 @@ function topDatePresetKey(r) {
 function renderTopDatePresets() {
   const on = topDatePresetKey(SHARED_DATE_RANGE);
   const tick = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="2"><path d="M3 8.5l3.2 3L13 5"/></svg>';
-  document.getElementById("tdpPresets").innerHTML = TOP_DATE_PRESETS.map(k => k === "-" ? '<div class="tdp-sep"></div>' :
-    '<button type="button" class="tdp-item' + (k === on ? " on" : "") + '" role="option" aria-selected="' + (k === on) + '" data-preset="' + k + '">' + DATE_PRESET_MAP[k].label + tick + "</button>").join("") +
-    '<div class="tdp-sep"></div><button type="button" class="tdp-item' + (on === "custom" ? " on" : "") + '" role="option" aria-selected="' + (on === "custom") + '" data-preset="custom">Custom' + tick + "</button>";
+  document.getElementById("tdpPresets").innerHTML =
+    '<button type="button" class="tdp-item' + (on === "custom" ? " on" : "") + '" role="option" aria-selected="' + (on === "custom") + '" data-preset="custom">Custom' + tick + '</button><div class="tdp-sep"></div>' +
+    TOP_DATE_PRESETS.map(k => k === "-" ? '<div class="tdp-sep"></div>' :
+    '<button type="button" class="tdp-item' + (k === on ? " on" : "") + '" role="option" aria-selected="' + (k === on) + '" data-preset="' + k + '">' + DATE_PRESET_MAP[k].label + tick + "</button>").join("");
+  renderTopCompare();
+}
+// Compare (Performance Overview): on/off, and what to compare to. Changes apply straight away.
+function renderTopCompare() {
+  const box = document.getElementById("tdpCompare");
+  const show = currentHashPage() === "reporting";
+  box.hidden = !show;
+  if (!show) return;
+  const on = !!accState.compareEnabled, mode = document.getElementById("tdpCmpMode");
+  document.getElementById("tdpCmpOn").checked = on;
+  mode.hidden = !on;
+  mode.value = ["previous", "lastyear", "custom"].includes(accState.comparePeriod) ? accState.comparePeriod : "previous";
+  document.getElementById("tdpCmpDates").textContent = on ? "vs " + accCompareRangeLabel() : "";
+}
+function setTopCompare(enabled, period) {
+  if (period === "custom") { closeTopDatePop(); openAccCompareCustom(); return; } // its own window; Apply turns it on
+  accState.compareEnabled = !!enabled;
+  accState.comparePeriod = enabled ? (period || "previous") : null;
+  persistUi("accounts", accState);
+  updateAccCompareUI();
+  renderTopCompare();
+  reloadAfterAccCompare();
 }
 function openTopDatePop() {
   if (topDatePopOpen()) return;
@@ -9166,8 +9188,9 @@ function openTopDatePop() {
   const pop = document.getElementById("topDatePop");
   document.getElementById("tdpCal").appendChild(document.querySelector("#customDateModal .calendar-content"));
   renderTopDatePresets();
-  // On a phone it spans the screen just under the button.
-  pop.style.top = window.innerWidth <= 760 ? Math.round(document.getElementById("topDateBtn").getBoundingClientRect().bottom + 6) + "px" : "";
+  // On a phone it spans the screen: under the button if there's room, otherwise from the top.
+  if (window.innerWidth <= 760) { const below = document.getElementById("topDateBtn").getBoundingClientRect().bottom + 6; pop.style.top = (below < window.innerHeight * 0.4 ? Math.round(below) : 12) + "px"; }
+  else pop.style.top = "";
   pop.hidden = false;
   document.getElementById("topDateBtn").setAttribute("aria-expanded", "true");
   state.calendarTarget = "top";
@@ -9196,6 +9219,8 @@ async function pickTopDatePreset(key) {
   pop.addEventListener("click", e => e.stopPropagation()); // clicks inside don't close it
   document.addEventListener("mousedown", e => { if (topDatePopOpen() && !pop.contains(e.target) && !btn.contains(e.target)) cancelCustomDate(); });
   list.addEventListener("click", e => { const b = e.target.closest("[data-preset]"); if (b) pickTopDatePreset(b.dataset.preset); });
+  document.getElementById("tdpCmpOn").addEventListener("change", e => setTopCompare(e.target.checked, e.target.checked ? (accState.comparePeriod === "lastyear" ? "lastyear" : "previous") : null));
+  document.getElementById("tdpCmpMode").addEventListener("change", e => setTopCompare(true, e.target.value));
   // Hovering a preset shows its days on the calendar; moving away puts back what was there.
   let saved = null;
   const restore = () => { if (!saved) return; Object.assign(cal, saved); saved = null; calViewFor(cal.end || calToday0()); calSyncInputs(); calRender(); };
