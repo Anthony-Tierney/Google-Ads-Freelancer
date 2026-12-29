@@ -502,8 +502,32 @@
   .camp-picker-section-body.collapsed { display: none; }
   .camp-picker-empty { padding: 16px 14px; font-size: 13px; color: var(--faint); text-align: center; }
   .topbar .right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
-  .topbar-date select { min-width: 190px; }
-  /* Pages' own date dropdowns live on in the DOM (the top bar drives them) but aren't shown. */
+  .topbar-date { position: relative; }
+  .top-date-btn { min-width: 210px; }
+  .top-date-btn[aria-expanded="true"] { border-color: var(--accent); }
+  /* Presets on the left, the calendar on the right; opens under the button, right-aligned. */
+  .top-date-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 300; display: flex; align-items: stretch;
+    max-width: calc(100vw - 24px); background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.16); overflow: hidden; }
+  .top-date-pop[hidden] { display: none; }
+  .tdp-presets { flex: none; width: 168px; padding: 10px 0; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  .tdp-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 16px; border: 0; background: none;
+    font: inherit; font-size: 13.5px; color: var(--ink); text-align: left; cursor: pointer; white-space: nowrap; }
+  .tdp-item:hover, .tdp-item:focus-visible { background: var(--line-soft); outline: none; }
+  .tdp-item.on { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+  .tdp-item svg { flex: none; stroke: currentColor; visibility: hidden; }
+  .tdp-item.on svg { visibility: visible; }
+  .tdp-sep { height: 1px; margin: 6px 0; background: var(--line); }
+  .tdp-cal .calendar-content { box-shadow: none; border-radius: 0; padding: 18px 20px; max-width: none; }
+  .tdp-cal .cal-top { display: none; }
+  .tdp-cal .cal2 { width: 620px; max-width: calc(100vw - 24px - 170px); }
+  @media (max-width: 760px) {
+    .top-date-pop { position: fixed; left: 12px; right: 12px; max-width: none; flex-direction: column; max-height: calc(100vh - 24px); overflow-y: auto; }
+    .tdp-presets { width: auto; flex-direction: row; flex-wrap: wrap; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .tdp-item { width: auto; padding: 6px 10px; border-radius: 6px; }
+    .tdp-item svg, .tdp-sep { display: none; }
+    .tdp-cal .cal2 { max-width: calc(100vw - 24px); }
+  }
   .topbar-refresh { position: relative; align-items: center; }
   .topbar-refresh .last-refresh { position: absolute; top: 100%; left: 0; margin-top: 1px; white-space: nowrap; }
   .theme-switch { background: none; border: none; padding: 0; cursor: pointer; display: inline-flex; }
@@ -1138,22 +1162,18 @@
         <div class="last-refresh" id="topbarLastRefresh"></div>
       </div>
       <div class="right">
-        <!-- One date range for the page, right-aligned. It drives the page's own (hidden) date
-             dropdown, so every page keeps its existing date logic. -->
+        <!-- One date range for the whole app. Clicking it opens the presets with a calendar beside them. -->
         <div class="topbar-date" id="topDateWrap" hidden>
-          <label class="field-label" for="topDateSelect">Date range</label>
-          <select id="topDateSelect" onchange="onTopDateChange()">
-            <option value="yesterday">Yesterday</option>
-            <option value="7days">Last 7 Days</option>
-            <option value="14days">Last 14 Days</option>
-            <option value="30days">Last 30 Days</option>
-            <option value="thisMonth">This Month</option>
-            <option value="lastMonth">Last Month</option>
-            <option value="thisYear">This Year</option>
-            <option value="last12Months">Last 12 Months</option>
-            <option value="allTime">All Time</option>
-            <option value="custom">Custom...</option>
-          </select>
+          <span class="field-label" id="topDateLbl">Date range</span>
+          <button type="button" class="camp-picker-btn top-date-btn" id="topDateBtn" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="topDateLbl topDateText">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+            <span id="topDateText">Last 30 Days</span>
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke-width="1.5"><path d="M4 6l4 4 4-4"/></svg>
+          </button>
+          <div class="top-date-pop" id="topDatePop" role="dialog" aria-label="Date range" hidden>
+            <div class="tdp-presets" id="tdpPresets" role="listbox" aria-label="Preset ranges"></div>
+            <div class="tdp-cal" id="tdpCal"></div>
+          </div>
         </div>
         <button class="logout-btn" hidden onclick="signOut()" title="Sign out">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
@@ -3827,7 +3847,7 @@ async function calLoadFirstDates() {
   };
   for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(one));
   try { localStorage.setItem(CAL_FIRST_LS, JSON.stringify(calFirst.mem)); } catch {}
-  if (document.getElementById("customDateModal").hasAttribute("open")) calRender();
+  if (document.getElementById("customDateModal").hasAttribute("open") || topDatePopOpen()) calRender();
 }
 const CAL_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const cal = { start: null, end: null, phase: "start", hover: null, view: null, mode: "days", yearPage: 0, focus: null };
@@ -4088,6 +4108,13 @@ function calCommitInput(which, quiet) {
     if (!calSameMonth(d, cal.view) && !calSameMonth(d, calAddMonths(cal.view, 1))) { calViewFor(d, d < cal.view ? "left" : "right"); cal.focus = k; calRender(); }
     else { calPaint(); const b = body.querySelector('[data-date="' + k + '"]'); if (b) { body.querySelectorAll(".day-btn[data-date]").forEach(x => x.tabIndex = -1); b.tabIndex = 0; b.focus(); } }
   });
+  const tdp = document.getElementById("topDatePop");
+  tdp.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || tdp.hidden) return;
+    e.preventDefault(); e.stopPropagation();
+    if (cal.mode !== "days") { cal.mode = cal.mode === "years" ? "months" : "days"; calRender(); return; }
+    closeTopDatePop(); document.getElementById("topDateBtn").focus();
+  });
   modal.addEventListener("keydown", e => {
     if (!modal.hasAttribute("open")) return;
     if (e.key === "Escape") {
@@ -4111,6 +4138,7 @@ function calCommitInput(which, quiet) {
 
 function closeCustomDateModal() {
   document.getElementById("customDateModal").removeAttribute("open");
+  closeTopDatePop();
 }
 
 // ---- Budget Pacing: daily spend & projection chart ---------------------------
@@ -4910,8 +4938,10 @@ function parseRepDate(s) {
 }
 // The actual start/end dates of the selected range, so the chart's x-axis can span the
 // full range even where there's no data.
-function repRangeBounds() {
-  const r = SHARED_DATE_RANGE || {};
+function repRangeBounds() { return rangeBounds(SHARED_DATE_RANGE); }
+// The actual first and last day of any range object.
+function rangeBounds(r) {
+  r = r || {};
   const today = new Date(); today.setHours(0, 0, 0, 0);
   if (r.from && r.to) return { start: parseRepDate(r.from), end: parseRepDate(r.to) };
   if (r.type === "thisMonth") return { start: new Date(today.getFullYear(), today.getMonth(), 1), end: today };
@@ -6069,6 +6099,7 @@ function showApp(accounts) {
 }
 
 function closeAllMenus() {
+  if (typeof closeTopDatePop === "function") closeTopDatePop();
   { const m = document.getElementById("navUserMenu"); if (m && !m.hidden) { m.hidden = true; document.getElementById("navUserBtn").setAttribute("aria-expanded", "false"); } }
   ["acctPickerPop", "schBreakPop", "schExportPop", "schColsPop", "ngSizePop", "ngFiltersMenu", "ngExportPop", "ngColsPop", "filtersMenu", "colsPop", "viewsPop", "comparePop", "exportPop", "accColsPop", "accViewsPop", "accExportPop", "accFiltersMenu", "accComparePop", "assetsFiltersMenu", "underspendFiltersMenu", "biddingFiltersMenu", "assetsExportPop", "usExportPop", "bidExportPop", "lpFiltersMenu", "lpExportPop", "lpColsPop", "lpViewPop", "geoFiltersMenu", "acFiltersMenu", "acViewPop", "acExportPop", "acColsPop", "campPickerPop", "cannFiltersMenu", "geoColsPop", "coFiltersMenu", "coViewPop", "coExportPop", "stFiltersMenu", "repAnnPop", "locFiltersMenu", "locColsPop", "locExportPop", "locLevelPop", "negFiltersMenu", "negViewPop", "negColsPop", "negExportPop"].forEach(id => {
     const el = document.getElementById(id);
@@ -9092,7 +9123,10 @@ function syncTopDate() {
   const wrap = document.getElementById("topDateWrap");
   if (!wrap) return;
   wrap.hidden = !signedIn || !DATE_PAGES.has(currentHashPage());
-  syncDateSelectEl("topDateSelect", SHARED_DATE_RANGE);
+  if (wrap.hidden) closeTopDatePop();
+  const r = SHARED_DATE_RANGE || {};
+  document.getElementById("topDateText").textContent = r.from && r.to ? prettyRangeLabel(r) : (r.label || "Last 30 Days");
+  if (topDatePopOpen()) renderTopDatePresets();
 }
 // Reload the page in view for the new range (the others reload when next opened).
 function refreshDatePage() {
@@ -9110,23 +9144,76 @@ function refreshDatePage() {
   else if (p === "ngrams") loadNgrams();
   else if (p === "adschedule") loadAdSchedule();
 }
-async function onTopDateChange() {
-  const sel = document.getElementById("topDateSelect"), val = sel.value;
-  if (val === "customApplied") return; // already the range in use
-  if (val === "custom") {
-    state.calendarTarget = "top";
-    state.calendarFromDate = new Date(); state.calendarToDate = new Date();
-    document.getElementById("calendarTitle").textContent = "Custom date range";
-    renderCalendar("from"); renderCalendar("to");
-    document.getElementById("customDateModal").setAttribute("open", "");
-    return;
-  }
-  const r = DATE_PRESET_MAP[val];
-  if (!r) return;
-  if (r.type === "allTime" && !calKnownMin()) { sel.disabled = true; try { await calLoadFirstDates(); } catch {} sel.disabled = false; }
+// The dropdown: presets on the left (a click applies one straight away; hovering previews it on the
+// calendar), the calendar on the right for a custom range (Apply / Cancel). The calendar itself is
+// the same one the compare pickers use in their window; it's moved in here while the dropdown is open.
+const TOP_DATE_PRESETS = ["yesterday", "7days", "14days", "30days", "-", "thisMonth", "lastMonth", "thisYear", "last12Months", "-", "allTime"];
+const topDatePopOpen = () => { const p = document.getElementById("topDatePop"); return !!p && !p.hidden; };
+function topDatePresetKey(r) {
+  if (!r || (r.from && r.to)) return "custom";
+  return TOP_DATE_PRESETS.find(k => k !== "-" && (DATE_PRESET_MAP[k].type ? DATE_PRESET_MAP[k].type === r.type : !r.type && DATE_PRESET_MAP[k].days === (r.days || 30))) || "custom";
+}
+function renderTopDatePresets() {
+  const on = topDatePresetKey(SHARED_DATE_RANGE);
+  const tick = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke-width="2"><path d="M3 8.5l3.2 3L13 5"/></svg>';
+  document.getElementById("tdpPresets").innerHTML = TOP_DATE_PRESETS.map(k => k === "-" ? '<div class="tdp-sep"></div>' :
+    '<button type="button" class="tdp-item' + (k === on ? " on" : "") + '" role="option" aria-selected="' + (k === on) + '" data-preset="' + k + '">' + DATE_PRESET_MAP[k].label + tick + "</button>").join("") +
+    '<div class="tdp-sep"></div><button type="button" class="tdp-item' + (on === "custom" ? " on" : "") + '" role="option" aria-selected="' + (on === "custom") + '" data-preset="custom">Custom' + tick + "</button>";
+}
+function openTopDatePop() {
+  if (topDatePopOpen()) return;
+  closeAllMenus();
+  const pop = document.getElementById("topDatePop");
+  document.getElementById("tdpCal").appendChild(document.querySelector("#customDateModal .calendar-content"));
+  renderTopDatePresets();
+  // On a phone it spans the screen just under the button.
+  pop.style.top = window.innerWidth <= 760 ? Math.round(document.getElementById("topDateBtn").getBoundingClientRect().bottom + 6) + "px" : "";
+  pop.hidden = false;
+  document.getElementById("topDateBtn").setAttribute("aria-expanded", "true");
+  state.calendarTarget = "top";
+  state.calendarFromDate = new Date(); state.calendarToDate = new Date(); // calOpen then shows the range in use
+  calOpen();
+  const cur = pop.querySelector(".tdp-item.on") || pop.querySelector(".tdp-item"); if (cur) cur.focus();
+}
+function closeTopDatePop() {
+  const pop = document.getElementById("topDatePop");
+  if (!pop || pop.hidden) return;
+  pop.hidden = true;
+  document.getElementById("topDateBtn").setAttribute("aria-expanded", "false");
+  document.getElementById("customDateModal").appendChild(document.querySelector("#tdpCal .calendar-content"));
+}
+async function pickTopDatePreset(key) {
+  if (key === "custom") { const f = document.getElementById("calFromInput"); f.focus(); f.select(); return; }
+  const r = DATE_PRESET_MAP[key]; if (!r) return;
+  closeTopDatePop();
+  if (r.type === "allTime" && !calKnownMin()) { try { await calLoadFirstDates(); } catch {} }
   setSharedDateRange(r);
   refreshDatePage();
 }
+(function wireTopDate() {
+  const btn = document.getElementById("topDateBtn"), pop = document.getElementById("topDatePop"), list = document.getElementById("tdpPresets");
+  btn.addEventListener("click", e => { e.stopPropagation(); if (topDatePopOpen()) closeTopDatePop(); else openTopDatePop(); });
+  pop.addEventListener("click", e => e.stopPropagation()); // clicks inside don't close it
+  document.addEventListener("mousedown", e => { if (topDatePopOpen() && !pop.contains(e.target) && !btn.contains(e.target)) cancelCustomDate(); });
+  list.addEventListener("click", e => { const b = e.target.closest("[data-preset]"); if (b) pickTopDatePreset(b.dataset.preset); });
+  // Hovering a preset shows its days on the calendar; moving away puts back what was there.
+  let saved = null;
+  const restore = () => { if (!saved) return; Object.assign(cal, saved); saved = null; calViewFor(cal.end || calToday0()); calSyncInputs(); calRender(); };
+  list.addEventListener("mouseover", e => {
+    const b = e.target.closest("[data-preset]"); if (!b || b.dataset.preset === "custom") { restore(); return; }
+    if (!saved) saved = { start: cal.start, end: cal.end, phase: cal.phase, hover: cal.hover, mode: cal.mode };
+    const bd = rangeBounds(DATE_PRESET_MAP[b.dataset.preset]);
+    cal.start = calDay(bd.start); cal.end = calDay(bd.end); cal.phase = "start"; cal.hover = null; cal.mode = "days";
+    calViewFor(cal.end); calSyncInputs(); calRender();
+  });
+  list.addEventListener("mouseleave", restore);
+  list.addEventListener("click", () => { saved = null; }, true);
+  list.addEventListener("keydown", e => {
+    const items = [...list.querySelectorAll(".tdp-item")], i = items.indexOf(document.activeElement);
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!step || i < 0) return;
+    e.preventDefault(); items[(i + step + items.length) % items.length].focus();
+  });
+})();
 
 /* ---------- Signed-in person (bottom of the menu) ---------- */
 function signOut() { try { sessionStorage.removeItem("dataCache_v1"); } catch (e) {} location.href = "/api/logout"; }
