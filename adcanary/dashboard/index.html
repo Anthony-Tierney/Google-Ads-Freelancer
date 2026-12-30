@@ -100,6 +100,34 @@
   .nav-user-btn:hover, .nav-user-btn[aria-expanded="true"] { background: var(--line-soft); }
   .nav-user-av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; background: #5f9e35; color: #fff; font-weight: 600; font-size: 14px; overflow: hidden; }
   .nav-user-av img { width: 100%; height: 100%; object-fit: cover; }
+  /* Edit profile page */
+  .prof { max-width: 440px; padding: 8px 0 40px; }
+  .prof-title { margin: 0 0 6px; font-size: 28px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+  .prof-intro { margin: 0 0 30px; font-size: 14px; color: var(--muted); }
+  .prof-field { margin-bottom: 24px; }
+  .prof-label { display: block; font-size: 14.5px; font-weight: 560; color: var(--ink); margin-bottom: 6px; }
+  .prof-hint { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+  .prof-hint-under { margin: 5px 0 0 2px; }
+  .prof-drop { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border: 1.5px dashed var(--line); border-radius: 10px; background: var(--panel); transition: border-color .15s, background .15s; }
+  .prof-drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .prof-av { width: 72px; height: 72px; font-size: 32px; font-weight: 500; }
+  .prof-drop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+  .prof-link { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .prof-link-muted { color: var(--muted); }
+  .prof-drop-note { flex-basis: 100%; font-size: 12px; color: var(--faint); }
+  .prof-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }
+  .prof-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .prof-input:disabled { color: var(--muted); background: var(--line-soft); }
+  .prof-input.bad { border-color: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,.15); }
+  .prof-hint.bad, .prof-err { color: #dc2626; }
+  .prof-err { font-size: 12.5px; margin-top: 6px; }
+  .prof-actions { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .prof-btn { font: inherit; font-size: 14px; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  .prof-btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 560; }
+  .prof-btn:disabled { opacity: .5; cursor: default; }
+  .prof-msg { font-size: 13px; color: var(--muted); }
+  .prof-msg.ok { color: #15803d; }
+  .prof-msg.bad { color: #dc2626; }
   .nav-user-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .nav-user-name { font-size: 13.5px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav-user-mail { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -615,7 +643,7 @@
 
   main { max-width: 1180px; margin: 0 auto; padding: 22px; flex: 1; }
   /* Keywords & Negatives tabs: keep the same width on both tabs, even when one is empty. */
-  main:has(#cannibalization.active), main:has(#negatives.active), main:has(#ngrams.active), main:has(#adschedule.active) { width: 100%; }
+  main:has(#cannibalization.active), main:has(#negatives.active), main:has(#ngrams.active), main:has(#adschedule.active), main:has(#profile.active) { width: 100%; }
 
   .gate {
     max-width: 420px; margin: 12vh auto 0; text-align: center;
@@ -1145,6 +1173,10 @@
       </button>
       <div class="nav-user-menu" id="navUserMenu" role="menu" hidden>
         <div class="nav-user-menu-head" id="navUserMenuHead"></div>
+        <button type="button" role="menuitem" class="nav-user-item" onclick="openProfilePage()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/><path d="m18.5 3.5 2 2L16 10h-2V8z"/></svg>
+          Edit profile
+        </button>
         <button type="button" role="menuitem" class="nav-user-item" onclick="signOut()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
           Sign out
@@ -3101,6 +3133,41 @@
       </section>
 
       <!-- Settings Page -->
+      <section id="profile" class="page">
+        <div class="prof">
+          <h1 class="prof-title">Profile</h1>
+          <p class="prof-intro">Choose the name and picture shown for you in AdCanary.</p>
+          <div class="prof-field">
+            <div class="prof-label">Avatar</div>
+            <div class="prof-hint">PNG, JPEG, SVG, GIF. Max 2 MB</div>
+            <div class="prof-drop" id="profDrop">
+              <span class="nav-user-av prof-av" id="profAv" aria-hidden="true"></span>
+              <div class="prof-drop-actions">
+                <button type="button" class="prof-link" id="profPick">Change image</button>
+                <button type="button" class="prof-link prof-link-muted" id="profRemove" hidden>Remove</button>
+                <div class="prof-drop-note">or drop an image here</div>
+              </div>
+              <input type="file" id="profFile" accept="image/png,image/jpeg,image/svg+xml,image/gif" hidden />
+            </div>
+            <div class="prof-err" id="profAvErr" role="alert" hidden></div>
+          </div>
+          <div class="prof-field">
+            <label class="prof-label" for="profName">Name *</label>
+            <input type="text" class="prof-input" id="profName" maxlength="60" autocomplete="name" />
+            <div class="prof-hint prof-hint-under" id="profNameHint">Enter between 1 and 60 characters</div>
+          </div>
+          <div class="prof-field">
+            <label class="prof-label" for="profEmail">Email</label>
+            <input type="email" class="prof-input" id="profEmail" disabled />
+            <div class="prof-hint prof-hint-under">From the Google account you signed in with</div>
+          </div>
+          <div class="prof-actions">
+            <button type="button" class="prof-btn prof-btn-primary" id="profSave" disabled>Save changes</button>
+            <button type="button" class="prof-btn" id="profCancel">Cancel</button>
+            <span class="prof-msg" id="profMsg" role="status"></span>
+          </div>
+        </div>
+      </section>
       <section id="settings" class="page">
         <h1>Settings</h1>
         <div class="settings-section">
@@ -4697,7 +4764,7 @@ function navItemFor(page) {
 }
 function currentHashPage() {
   const h = (location.hash || "").replace(/^#/, "");
-  return (document.getElementById(h) && navItemFor(h)) ? h : "reporting";
+  return (document.getElementById(h) && (navItemFor(h) || h === "profile")) ? h : "reporting";
 }
 // Keywords & Negatives: the menu item reopens whichever tab was used last.
 const KWNEG_TAB_LS = "kwnegTab";
@@ -4772,11 +4839,11 @@ function routeFromHash() {
   const page = currentHashPage();
   showPage(page);
   // The global account selector drives Campaigns + Audit + Tools pages, and also allaccounts.
-  const usesGlobal = signedIn && page !== "budgetpacing" && page !== "settings";
+  const usesGlobal = signedIn && page !== "budgetpacing" && page !== "settings" && page !== "profile";
   document.getElementById("globalAccountWrap").hidden = !usesGlobal;
   const campaignWrap = document.getElementById("topbarCampaignWrap");
   if (campaignWrap) campaignWrap.hidden = !isAccountsPage(page);
-  document.getElementById("topbarRefreshWrap").hidden = !(signedIn && page !== "settings");
+  document.getElementById("topbarRefreshWrap").hidden = !(signedIn && page !== "settings" && page !== "profile");
   renderTopbarRefresh();
   if (page === "campaigns") initDashboard();
   else if (page === "allaccounts") initAllAccounts();
@@ -4796,6 +4863,7 @@ function routeFromHash() {
   else if (page === "locations") initLocations();
   else if (page === "adschedule") initAdSchedule();
   else if (page === "ngrams") initNgrams();
+  else if (page === "profile") initProfilePage();
 }
 
 function initDashboard() {
@@ -9263,24 +9331,133 @@ function nameFromEmail(email) {
   const local = String(email || "").split("@")[0].replace(/[0-9]+$/, "");
   return local.split(/[._-]+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") || email || "";
 }
+let NAV_ME = null;
+function meDisplayName(me) { return (me && me.name) || nameFromEmail(me && me.email) || "Signed in"; }
+function avatarHtml(me) {
+  return me && me.picture ? '<img src="' + escapeHtml(me.picture) + '" alt="" referrerpolicy="no-referrer">' : escapeHtml(meDisplayName(me).charAt(0).toUpperCase());
+}
+function renderNavUser(me) {
+  NAV_ME = me;
+  const name = meDisplayName(me), email = (me && me.email) || "";
+  document.getElementById("navUserName").textContent = name;
+  document.getElementById("navUserMail").textContent = email || "Google account";
+  document.getElementById("navUserMenuHead").textContent = email ? "Signed in as " + email : "Signed in with Google";
+  document.getElementById("navUserAv").innerHTML = avatarHtml(me);
+  document.getElementById("navUserBtn").title = email ? name + " \u00b7 " + email : name;
+  document.getElementById("navUser").hidden = false;
+}
+async function fetchMe() {
+  try {
+    const r = await fetch("/api/me", { credentials: "same-origin" }); const d = await r.json();
+    if (r.ok && d.email) { try { sessionStorage.setItem("me_v1", JSON.stringify(d)); } catch {} return d; }
+  } catch {}
+  return null;
+}
 async function loadNavUser() {
   const box = document.getElementById("navUser"); if (!box || box.dataset.loaded) return;
   box.dataset.loaded = "1";
   let me = null;
   try { me = JSON.parse(sessionStorage.getItem("me_v1") || "null"); } catch {}
-  if (!me) {
-    try { const r = await fetch("/api/me", { credentials: "same-origin" }); const d = await r.json(); if (r.ok && d.email) { me = d; try { sessionStorage.setItem("me_v1", JSON.stringify(d)); } catch {} } } catch {}
-  }
-  const name = (me && me.name) || nameFromEmail(me && me.email) || "Signed in";
-  const email = (me && me.email) || "";
-  document.getElementById("navUserName").textContent = name;
-  document.getElementById("navUserMail").textContent = email || "Google account";
-  document.getElementById("navUserMenuHead").textContent = email ? "Signed in as " + email : "Signed in with Google";
-  const av = document.getElementById("navUserAv");
-  av.innerHTML = me && me.picture ? '<img src="' + escapeHtml(me.picture) + '" alt="" referrerpolicy="no-referrer">' : escapeHtml(name.charAt(0).toUpperCase());
-  document.getElementById("navUserBtn").title = email ? name + " \u00b7 " + email : name;
-  box.hidden = false;
+  if (me) { renderNavUser(me); fetchMe().then(d => { if (d) { renderNavUser(d); if (currentHashPage() === "profile") initProfilePage(); } }); } // a change made on another device shows up
+  else { renderNavUser(await fetchMe()); if (currentHashPage() === "profile") initProfilePage(); }
 }
+
+/* ---------- Edit profile page ---------- */
+// Name (1–60 characters) and a picture. Pictures are cropped to a square and shrunk to 256px here
+// in the browser before saving, so any PNG, JPEG, SVG or GIF up to 2 MB ends up a small image.
+const PROF_TYPES = ["image/png", "image/jpeg", "image/svg+xml", "image/gif"];
+const PROF_MAX_BYTES = 2 * 1024 * 1024;
+const prof = { avatar: undefined, removed: false, busy: false }; // avatar: data URL waiting to be saved
+function openProfilePage() {
+  const menu = document.getElementById("navUserMenu"); menu.hidden = true;
+  document.getElementById("navUserBtn").setAttribute("aria-expanded", "false");
+  location.hash = "#profile";
+}
+function profDraft() {
+  const me = NAV_ME || {};
+  const picture = prof.avatar !== undefined ? prof.avatar : (prof.removed ? (me.customAvatar ? "" : me.picture) : me.picture);
+  return Object.assign({}, me, { name: document.getElementById("profName").value.trim() || me.name, picture });
+}
+function profRender() {
+  const me = NAV_ME || {}, d = profDraft();
+  document.getElementById("profAv").innerHTML = avatarHtml(d);
+  document.getElementById("profRemove").hidden = !(prof.avatar || (me.customAvatar && !prof.removed));
+  const nameEl = document.getElementById("profName"), v = nameEl.value.trim();
+  const bad = v.length < 1 || v.length > 60;
+  nameEl.classList.toggle("bad", bad && nameEl.dataset.touched === "1");
+  document.getElementById("profNameHint").classList.toggle("bad", bad && nameEl.dataset.touched === "1");
+  const changed = v !== meDisplayName(me) || prof.avatar !== undefined || prof.removed;
+  document.getElementById("profSave").disabled = bad || !changed || prof.busy;
+}
+function initProfilePage() {
+  if (!signedIn) { location.hash = "#reporting"; return; }
+  const me = NAV_ME || {};
+  prof.avatar = undefined; prof.removed = false;
+  const nameEl = document.getElementById("profName");
+  nameEl.value = meDisplayName(me); nameEl.dataset.touched = "";
+  document.getElementById("profEmail").value = me.email || "";
+  document.getElementById("profAvErr").hidden = true;
+  const msg = document.getElementById("profMsg"); msg.textContent = ""; msg.className = "prof-msg";
+  profRender();
+}
+function profShowErr(t) { const e = document.getElementById("profAvErr"); e.textContent = t; e.hidden = !t; }
+async function profTakeFile(file) {
+  profShowErr("");
+  if (!file) return;
+  if (!PROF_TYPES.includes(file.type)) { profShowErr("Please choose a PNG, JPEG, SVG or GIF image."); return; }
+  if (file.size > PROF_MAX_BYTES) { profShowErr("That image is over 2 MB. Please choose a smaller one."); return; }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const w = img.naturalWidth || 256, h = img.naturalHeight || 256, side = Math.min(w, h);
+    const c = document.createElement("canvas"); c.width = c.height = 256;
+    const ctx = c.getContext("2d");
+    if (file.type === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 256, 256); }
+    ctx.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 256, 256); // centre square crop
+    let data = c.toDataURL(file.type === "image/jpeg" ? "image/jpeg" : "image/png", 0.88);
+    if (data.length > 280 * 1024) data = c.toDataURL("image/jpeg", 0.8);
+    prof.avatar = data; prof.removed = false;
+    profRender();
+  } catch { profShowErr("That image couldn't be read. Please try another."); }
+  finally { URL.revokeObjectURL(url); }
+}
+async function profSave() {
+  const me = NAV_ME || {}, nameEl = document.getElementById("profName"), msg = document.getElementById("profMsg");
+  const name = nameEl.value.replace(/\s+/g, " ").trim();
+  if (name.length < 1 || name.length > 60) { nameEl.dataset.touched = "1"; profRender(); nameEl.focus(); return; }
+  const body = {};
+  // Saving the Google name (or the one made from the email) just clears any custom name.
+  if (name !== meDisplayName(me)) body.name = name === (me.googleName || nameFromEmail(me.email)) ? null : name;
+  if (prof.avatar !== undefined) body.avatar = prof.avatar;
+  else if (prof.removed) body.avatar = null;
+  prof.busy = true; profRender(); msg.className = "prof-msg"; msg.textContent = "Saving…";
+  try {
+    const r = await fetch("/api/me", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.email) throw new Error(d.error || cfErrorText(r, ""));
+    try { sessionStorage.setItem("me_v1", JSON.stringify(d)); } catch {}
+    renderNavUser(d);
+    prof.busy = false; initProfilePage();
+    msg.className = "prof-msg ok"; msg.textContent = "Saved";
+    setTimeout(() => { if (msg.textContent === "Saved") msg.textContent = ""; }, 3000);
+  } catch (e) {
+    prof.busy = false; profRender();
+    msg.className = "prof-msg bad"; msg.textContent = (e && e.message) || "Couldn't save. Please try again.";
+  }
+}
+(function wireProfile() {
+  const drop = document.getElementById("profDrop"), file = document.getElementById("profFile"), nameEl = document.getElementById("profName");
+  document.getElementById("profPick").addEventListener("click", () => file.click());
+  file.addEventListener("change", () => { profTakeFile(file.files[0]); file.value = ""; });
+  document.getElementById("profRemove").addEventListener("click", () => { prof.avatar = undefined; prof.removed = true; profShowErr(""); profRender(); });
+  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => profTakeFile(e.dataTransfer.files[0]));
+  nameEl.addEventListener("input", () => { nameEl.dataset.touched = "1"; document.getElementById("profMsg").textContent = ""; profRender(); });
+  nameEl.addEventListener("keydown", e => { if (e.key === "Enter") profSave(); });
+  document.getElementById("profSave").addEventListener("click", profSave);
+  document.getElementById("profCancel").addEventListener("click", () => { if (history.length > 1) history.back(); else location.hash = "#reporting"; });
+})();
 (function wireNavUser() {
   const btn = document.getElementById("navUserBtn"), menu = document.getElementById("navUserMenu");
   btn.addEventListener("click", e => { e.stopPropagation(); const open = menu.hidden; closeAllMenus(); menu.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) menu.querySelector("button").focus(); });
