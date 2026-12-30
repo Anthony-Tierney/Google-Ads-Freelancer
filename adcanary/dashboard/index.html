@@ -539,7 +539,24 @@
   .tdp-cal .cal-months .cal-month + .cal-month { display: block; }
   .tdp-cal .cal-nav-narrow { display: block; }
   .tdp-cal .cal-month + .cal-month .cal-mhead .cal-nav { visibility: hidden; }
-  .tdp-cal .cal-body { min-height: 0; }
+  .tdp-cal .cal-body { min-height: 0; margin-top: 6px; }
+  /* Compact sizing so both months fit on screen together. */
+  .tdp-cal .calendar-content { padding: 12px 16px 12px; }
+  .tdp-cal .cal-field { gap: 3px; }
+  .tdp-cal .picker-label { font-size: 11px; }
+  .tdp-cal .cal-field input { padding: 6px 9px; font-size: 13px; }
+  .tdp-cal .cal-mhead { margin-bottom: 2px; }
+  .tdp-cal .cal-nav { width: 26px; height: 26px; }
+  .tdp-cal .cal-title { padding: 3px 8px; font-size: 13.5px; }
+  .tdp-cal .day-header { font-size: 11px; padding: 2px 0; }
+  .tdp-cal .cal2 .calendar-grid { row-gap: 1px; }
+  .tdp-cal .cal2 .day-btn { height: 26px; font-size: 13px; }
+  .tdp-cal .cal2 .day-btn.today::after { bottom: 2px; }
+  .tdp-cal .cal-months { gap: 6px; }
+  .tdp-cal .calendar-buttons { margin-top: 8px; padding-top: 10px; }
+  .tdp-cal .calendar-buttons button { padding: 6px 14px; }
+  .tdp-presets { padding: 6px 0; }
+  .tdp-item { padding: 7px 16px; }
   @media (max-width: 760px) {
     .top-date-pop { position: fixed; left: 12px; right: 12px; max-width: none; flex-direction: column; max-height: calc(100vh - 24px); overflow-y: auto; }
     .tdp-left { width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
