@@ -127,6 +127,13 @@
   .prof-btn:disabled { opacity: .5; cursor: default; }
   .prof-msg { font-size: 13px; color: var(--muted); }
   .prof-msg.ok { color: #15803d; }
+  .prof-btn-danger { color: #dc2626; border-color: rgba(220,38,38,.4); }
+  .prof-leave { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15,23,42,.45); }
+  .prof-leave[hidden] { display: none; }
+  .prof-leave-box { width: 100%; max-width: 520px; background: var(--panel); border-radius: 12px; padding: 22px 24px 18px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  .prof-leave-box h3 { margin: 0 0 8px; font-size: 17px; color: var(--ink); }
+  .prof-leave-box p { margin: 0 0 20px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+  .prof-leave-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .prof-msg.bad { color: #dc2626; }
   .nav-user-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
   .nav-user-name { font-size: 13.5px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3168,6 +3175,17 @@
           </div>
         </div>
       </section>
+      <div class="prof-leave" id="profLeave" hidden>
+        <div class="prof-leave-box" role="alertdialog" aria-modal="true" aria-labelledby="profLeaveTitle" aria-describedby="profLeaveText">
+          <h3 id="profLeaveTitle">Discard unsaved changes?</h3>
+          <p id="profLeaveText">You've changed your profile but haven't saved it. If you leave this page, your changes will be lost.</p>
+          <div class="prof-leave-actions">
+            <button type="button" class="prof-btn" id="profLeaveStay">Keep editing</button>
+            <button type="button" class="prof-btn prof-btn-danger" id="profLeaveGo">Discard changes</button>
+            <button type="button" class="prof-btn prof-btn-primary" id="profLeaveSave">Save and continue</button>
+          </div>
+        </div>
+      </div>
       <section id="settings" class="page">
         <h1>Settings</h1>
         <div class="settings-section">
@@ -4824,7 +4842,9 @@ function refreshAccountsPage() {
   else if (p === "adschedule") { if (GLOBAL_ACCOUNT === "ALL" || schState.loadedKey !== schKey()) initAdSchedule(); else renderAdSchedule(); }
 }
 
+let SHOWN_PAGE = null;
 function showPage(page) {
+  SHOWN_PAGE = page;
   if (page === "allaccounts") mountAccTable("home");
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   (document.getElementById(page) || document.getElementById('allaccounts')).classList.add('active');
@@ -6051,7 +6071,16 @@ document.querySelectorAll('.nav-item').forEach(item => {
     else location.hash = "#" + page;
   });
 });
-window.addEventListener('hashchange', routeFromHash);
+window.addEventListener('hashchange', () => {
+  // Leaving Edit profile with unsaved changes: stay put and ask first.
+  if (SHOWN_PAGE === "profile" && currentHashPage() !== "profile" && profDirty()) {
+    const target = location.hash || "#reporting";
+    history.replaceState(null, "", "#profile");
+    profAskLeave(target);
+    return;
+  }
+  routeFromHash();
+});
 
 async function init() {
   initTheme();
@@ -9445,6 +9474,50 @@ async function profSave() {
     msg.className = "prof-msg bad"; msg.textContent = (e && e.message) || "Couldn't save. Please try again.";
   }
 }
+function profDirty() {
+  if (!NAV_ME || prof.busy) return false;
+  return document.getElementById("profName").value.trim() !== meDisplayName(NAV_ME) || prof.avatar !== undefined || prof.removed;
+}
+function profDiscard() { prof.avatar = undefined; prof.removed = false; document.getElementById("profName").value = meDisplayName(NAV_ME); }
+let profLeaveTarget = null;
+function profAskLeave(target) {
+  profLeaveTarget = target;
+  document.getElementById("profLeave").hidden = false;
+  document.getElementById("profLeaveSave").disabled = document.getElementById("profSave").disabled; // e.g. the name is empty
+  document.getElementById("profLeaveStay").focus();
+}
+function profCloseLeave() { document.getElementById("profLeave").hidden = true; profLeaveTarget = null; }
+// Menu items and in-app links: ask before the page changes, so the browser history stays as it was.
+// (Back/forward are caught in the hashchange handler instead.)
+document.addEventListener("click", e => {
+  if (SHOWN_PAGE !== "profile" || !profDirty()) return;
+  const a = e.target.closest('.nav-item[data-page], a[href^="#"]');
+  if (!a) return;
+  const page = a.dataset.page || (a.getAttribute("href") || "").slice(1);
+  if (!page || page === "profile") return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  profAskLeave("#" + page);
+}, true);
+// Refreshing, closing the tab or signing out: the browser's own "Leave site?" warning.
+window.addEventListener("beforeunload", e => { if (SHOWN_PAGE === "profile" && profDirty()) { e.preventDefault(); e.returnValue = ""; } });
+(function wireProfileLeave() {
+  const box = document.getElementById("profLeave");
+  document.getElementById("profLeaveStay").addEventListener("click", () => { profCloseLeave(); document.getElementById("profName").focus(); });
+  document.getElementById("profLeaveGo").addEventListener("click", () => { const t = profLeaveTarget; profCloseLeave(); profDiscard(); location.hash = t; });
+  document.getElementById("profLeaveSave").addEventListener("click", async () => {
+    const t = profLeaveTarget; profCloseLeave();
+    await profSave();
+    if (!profDirty() && !document.getElementById("profMsg").classList.contains("bad")) location.hash = t;
+  });
+  box.addEventListener("mousedown", e => { if (e.target === box) profCloseLeave(); });
+  box.addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.preventDefault(); profCloseLeave(); return; }
+    if (e.key !== "Tab") return; // keep focus inside the dialog
+    const f = [...box.querySelectorAll("button:not(:disabled)")], i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  });
+})();
 (function wireProfile() {
   const drop = document.getElementById("profDrop"), file = document.getElementById("profFile"), nameEl = document.getElementById("profName");
   document.getElementById("profPick").addEventListener("click", () => file.click());
@@ -9456,7 +9529,7 @@ async function profSave() {
   nameEl.addEventListener("input", () => { nameEl.dataset.touched = "1"; document.getElementById("profMsg").textContent = ""; profRender(); });
   nameEl.addEventListener("keydown", e => { if (e.key === "Enter") profSave(); });
   document.getElementById("profSave").addEventListener("click", profSave);
-  document.getElementById("profCancel").addEventListener("click", () => { if (history.length > 1) history.back(); else location.hash = "#reporting"; });
+  document.getElementById("profCancel").addEventListener("click", () => { profDiscard(); if (history.length > 1) history.back(); else location.hash = "#reporting"; });
 })();
 (function wireNavUser() {
   const btn = document.getElementById("navUserBtn"), menu = document.getElementById("navUserMenu");
