@@ -169,7 +169,7 @@
   .nav-heading.open .nh-chevron { transform: rotate(90deg); }
   .nav-section-items { overflow: hidden; }
   .nav-section-items.collapsed { display: none; }
-  /* A sub-menu inside a section (Accounts › Geo Locations) */
+  /* A sub-menu inside a section (Accounts › Locations) */
   .nav-heading.nav-subheading { margin: 0; padding: 10px 14px 10px 39px; border-radius: 0; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; }
   .nav-subitems .nav-sub { padding-left: 50px; line-height: 1.35; }
   /* Suggested Negatives */
@@ -1133,20 +1133,13 @@
       <a href="#" class="nav-item nav-sub" data-page="reporting">Performance Overview</a>
       <a href="#" class="nav-item nav-sub" data-page="structure">Structure</a>
       <button class="nav-heading nav-subheading" data-section="geo">
-        <span class="nh-label">Geo Locations</span>
+        <span class="nh-label">Locations</span>
         <svg class="nh-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
       </button>
       <div class="nav-section-items nav-subitems" data-section="geo">
-        <a href="#" class="nav-item nav-sub" data-page="geocoverage">Locations (Where You're Targeting)</a>
+        <a href="#" class="nav-item nav-sub" data-page="geocoverage">Performance by Targeted Location</a>
+        <a href="#" class="nav-item nav-sub" data-page="locations">Performance by User Location</a>
       </div>
-    </div>
-    <button class="nav-heading" data-section="reporting">
-      <svg class="nh-ico" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="5" rx="0.5"/><rect x="12" y="8" width="3" height="9" rx="0.5"/><rect x="17" y="5" width="3" height="12" rx="0.5"/></svg>
-      <span class="nh-label">Reporting</span>
-      <svg class="nh-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-    </button>
-    <div class="nav-section-items" data-section="reporting">
-      <a href="#" class="nav-item nav-sub" data-page="locations">Locations</a>
     </div>
     <button class="nav-heading" data-section="audit">
       <svg class="nh-ico" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 3.8 8.6 9 10 5.2-1.4 9-5 9-10V6l-9-4z"/></svg>
@@ -2813,7 +2806,7 @@
         </section>
         <section id="locSignedIn" hidden>
           <div class="rep-intro">
-            <h2 class="rep-intro-title">Locations</h2>
+            <h2 class="rep-intro-title">Performance by User Location</h2>
             <p class="rep-intro-text">Performance by location for the selected account and date range &mdash; choose Country, Region, County, City or Postcode with the Level button. The map shades each country or region by clicks or conversions, and shows smaller areas as sized bubbles &mdash; switch the metric in Filters. Click a row to find it on the map.</p>
           </div>
           <div class="controls-row account" id="locControls" hidden>
@@ -6016,10 +6009,10 @@ const SIDEBAR_COLLAPSED_KEY = "sidebarCollapsed";
 })();
 
 // ---------- Collapsible nav sections ----------
-const NAV_SECTIONS = ["accounts", "geo", "reporting", "campaigns", "audit", "tools"];
+const NAV_SECTIONS = ["accounts", "geo", "campaigns", "audit", "tools"];
 const NAV_OPEN_KEY = "navOpenSections";
 
-const NAV_SECTIONS_ALL = ["accounts", "geo", "reporting", "campaigns", "audit", "tools"];
+const NAV_SECTIONS_ALL = ["accounts", "geo", "campaigns", "audit", "tools"];
 
 function loadNavSections() {
   try {
@@ -6027,7 +6020,6 @@ function loadNavSections() {
     // If no preference has ever been saved, default to all sections open.
     if (stored === null) return new Set(NAV_SECTIONS_ALL);
     const open = new Set(JSON.parse(stored));
-    if (!localStorage.getItem("navReportingAdded")) { localStorage.setItem("navReportingAdded", "1"); open.add("reporting"); localStorage.setItem(NAV_OPEN_KEY, JSON.stringify([...open])); }
     if (!localStorage.getItem("navGeoAdded")) { localStorage.setItem("navGeoAdded", "1"); open.add("geo"); localStorage.setItem(NAV_OPEN_KEY, JSON.stringify([...open])); } // new sub-menu starts open
     return open;
   } catch { return new Set(NAV_SECTIONS_ALL); }
@@ -6048,7 +6040,7 @@ function applyNavSections(open) {
 function ensureNavSectionOpen(page) {
   const item = navItemFor(page);
   if (!item) return;
-  // Open the item's section and any section it sits inside (e.g. Accounts › Geo Locations).
+  // Open the item's section and any section it sits inside (e.g. Accounts › Locations).
   const open = loadNavSections(); let changed = false;
   for (let el = item.closest(".nav-section-items"); el; el = el.parentElement && el.parentElement.closest(".nav-section-items")) {
     const sec = el.dataset.section;
@@ -10411,7 +10403,7 @@ function initGeoCoverage() {
   if (GLOBAL_ACCOUNT === "ALL") {
     document.getElementById("geoControls").hidden = true;
     showEl("geoLoading", false); showEl("geoLayout", false); showEl("geoError", false);
-    const p = document.getElementById("geoPrompt"); p.hidden = false; p.innerHTML = '<div class="big">Choose a single account</div>Locations (Where You\'re Targeting) maps one account at a time \u2014 pick a specific account from the selector above.';
+    const p = document.getElementById("geoPrompt"); p.hidden = false; p.innerHTML = '<div class="big">Choose a single account</div>Performance by Targeted Location maps one account at a time \u2014 pick a specific account from the selector above.';
     return;
   }
   document.getElementById("geoControls").hidden = false;
