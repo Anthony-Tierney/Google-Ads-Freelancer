@@ -7861,9 +7861,17 @@ function initAudit() {
   else { renderAuditTable(); renderAuditSummary(); }
 }
 
+// Advertiser verification still to do: Google requires it and it hasn't succeeded.
+const auditUnverified = r => !!(r && r.verification && r.verification.required && r.verification.status !== "SUCCESS");
+function verificationText(v) {
+  if (!v || v.checked === false) return "Couldn't check";
+  if (!v.required) return "Not required";
+  const due = v.deadline ? " \u2014 due " + fmtShortDate(String(v.deadline).slice(0, 10)) : "";
+  return ({ SUCCESS: "Verified", PENDING_REVIEW: "Submitted, under review", FAILURE: "Failed" })[v.status] || ("Not done" + due);
+}
 function auditRowLevel(r) {
   if (!r || r.loading || r.error) return 0;
-  if ((r.accountStatus || "").toUpperCase() === "SUSPENDED" || r.disapproved > 0 || r.assetDisapproved > 0 || r.kwDisapproved > 0) return 2;
+  if (auditUnverified(r) || (r.accountStatus || "").toUpperCase() === "SUSPENDED" || r.disapproved > 0 || r.assetDisapproved > 0 || r.kwDisapproved > 0) return 2;
   return (r.limited > 0 || r.assetLimited > 0) ? 1 : 0;
 }
 const auditLevel = () => (auditState.rows || []).reduce((m, r) => Math.max(m, auditRowLevel(r)), 0);
@@ -7877,7 +7885,7 @@ async function loadAudit(force) {
 
   await mapLimit(auditState.rows, 4, async (row) => {
     try {
-      const res = await fetch("/api/audit?customerId=" + encodeURIComponent(row.id), { credentials: "same-origin" });
+      const res = await fetch("/api/audit?customerId=" + encodeURIComponent(row.id) + (force ? "&fresh=1" : ""), { credentials: "same-origin" });
       const d = await res.json().catch(() => ({}));
       row.accountStatus = d.accountStatus;
       row.disapproved = d.disapproved || 0;
@@ -7886,6 +7894,7 @@ async function loadAudit(force) {
       row.assetLimited = d.assetLimited || 0;
       row.kwDisapproved = d.kwDisapproved || 0;
       row.checks = d.checks || { ads: true, assets: false, keywords: false }; // older audit.js: ads only
+      row.verification = d.verification || null;
       row.issues = d.issues || [];
       row.error = (d.error && d.accountStatus === undefined) ? (d.error) : null;
     } catch {
@@ -7932,6 +7941,7 @@ function renderAuditTable() {
     }
     const flags = [];
     if ((r.accountStatus || "").toUpperCase() === "SUSPENDED") flags.push('<span class="issue-tag suspended">Account suspended</span>');
+    if (auditUnverified(r)) { const t = verificationText(r.verification); flags.push('<span class="issue-tag disapproved">Advertiser verification ' + escapeHtml(t.charAt(0).toLowerCase() + t.slice(1)) + "</span>"); }
     const tag = (cls, n, what) => { if (n > 0) flags.push('<span class="issue-tag ' + cls + '">' + n + " " + what + "</span>"); };
     tag("disapproved", r.disapproved, "disapproved " + (r.disapproved === 1 ? "ad" : "ads"));
     tag("disapproved", r.assetDisapproved, "disapproved " + (r.assetDisapproved === 1 ? "asset" : "assets"));
@@ -8353,7 +8363,7 @@ const AUDIT_CARDS = [
   { page: "adschedule", icon: "adschedule", title: "Ad Scheduling", desc: "Performance by day of the week and hour of the day." },
   { page: "adcopy", icon: "adcopy", title: "Ad Copy", desc: "Your ads' headlines and descriptions, with their performance." },
   { page: "callouts", icon: "callouts", title: "Callouts", desc: "Callout assets and how they perform." },
-  { page: "audit", icon: "policy", title: "Policy Issues", desc: "Disapproved or limited ads, assets and keywords that could be showing, and account suspensions.", warn: "auditNavWarn",
+  { page: "audit", icon: "policy", title: "Policy Issues", desc: "Disapproved or limited ads, assets and keywords, advertiser verification, and account suspensions.", warn: "auditNavWarn",
     ready: () => !document.getElementById("auditNavWarn").hidden },
   { page: "assets", icon: "assets", title: "Assets", desc: "Sitelinks, images, callouts and snippets against recommended counts.", warn: "assetsNavWarn", ready: () => assetsState.loadedAccount != null },
   { page: "landingpages", icon: "landingpages", title: "Landing Pages", desc: "The pages your ads send people to, with their performance." },
@@ -8368,6 +8378,11 @@ const AH_DETAILS = {
     const part = (k, label, key, lvl) => { const ok = rows.every(r => !r.checks || r.checks[k] !== false); const n = sum(key); return [label, ok ? fmtInt(n) : "Couldn't check", ok && n ? lvl : 0]; };
     return [
       [many ? "Accounts suspended" : "Account suspended", many ? sus + " of " + rows.length : (sus ? "Yes" : "No"), sus ? 2 : 0],
+      (() => { // advertiser verification
+        const unv = rows.filter(auditUnverified).length, unknown = rows.filter(r => !r.verification || r.verification.checked === false).length;
+        if (!many) return ["Advertiser verification", verificationText(rows[0].verification), unv ? 2 : 0];
+        return ["Accounts needing advertiser verification", fmtInt(unv) + " of " + rows.length + (unknown ? " (" + unknown + " couldn't check)" : ""), unv ? 2 : 0];
+      })(),
       part("ads", "Disapproved ads", "disapproved", 2),
       part("ads", "Limited ads", "limited", 1),
       part("assets", "Disapproved assets", "assetDisapproved", 2),
@@ -8484,7 +8499,7 @@ function updateAuditNav(level) {
   level = level === true ? 2 : (level || 0);
   el.hidden = false;
   el.className = level === 2 ? "nav-warn red" : level === 1 ? "nav-warn" : "nav-ok";
-  el.title = level === 2 ? "Disapproved items or a suspended account" : level === 1 ? "Limited ads or assets" : "No policy issues";
+  el.title = level === 2 ? "Disapproved items, advertiser verification needed, or a suspended account" : level === 1 ? "Limited ads or assets" : "No policy issues";
   el.innerHTML = level ? NAV_TRIANGLE_SVG : NAV_SMILEY_SVG;
   syncSectionWarnings();
 }
