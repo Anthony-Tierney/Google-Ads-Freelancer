@@ -7420,7 +7420,7 @@ function populateAccCampaignFilter() {
       });
     } else if (currentHashPage() === "structure") {
       (structState.campaigns || []).forEach(c => {
-        if (c.name && !seen.has(c.name)) { seen.add(c.name); list.push({ name: c.name, status: c.status === "Enabled" ? "ENABLED" : c.status === "Ended" ? "ENDED" : "PAUSED" }); }
+        if (c.name && !seen.has(c.name)) { seen.add(c.name); list.push({ name: c.name, status: String(c.status || "").toUpperCase() }); }
       });
     } else if (currentHashPage() === "negatives") {
       (negState.rows || []).forEach(r => {
@@ -7474,38 +7474,36 @@ function populateAccCampaignFilter() {
   }
 
   validatePickerValue();
-  const sections = { enabled: true, paused: false };
+  const sections = { enabled: true, paused: false, ended: false, removed: false };
+  // Each campaign goes in one group by its status now (anything unusual counts as paused).
+  const CAMP_GROUPS = [["enabled", "Enabled", "ENABLED"], ["paused", "Paused", null], ["ended", "Ended", "ENDED"], ["removed", "Removed", "REMOVED"]];
+  const groupOf = c => { const st = String(c.status || "").toUpperCase(); const g = CAMP_GROUPS.find(x => x[2] && x[2] === st); return g ? g[0] : "paused"; };
 
   function renderList(q) {
     const list = document.getElementById("campPickerList");
     if (!list) return;
     const all = buildCampaigns();
-    const enabled = all.filter(c => c.status === "ENABLED");
-    const paused  = all.filter(c => c.status !== "ENABLED");
     const lq = q.trim().toLowerCase();
-    const flt = c => !lq || c.name.toLowerCase().includes(lq);
-    const filtEnabled = enabled.filter(flt);
-    const filtPaused  = paused.filter(flt);
+    const shown = all.filter(c => !lq || c.name.toLowerCase().includes(lq));
     let html = '<button class="camp-picker-item all-item' + (!_campPickerValue ? " active" : "") + '" data-val="" data-lbl="All campaigns">All campaigns</button>';
-    if (!filtEnabled.length && !filtPaused.length) {
+    if (!shown.length) {
       html += '<div class="camp-picker-empty">No campaigns found</div>';
     } else {
-      if (filtEnabled.length) {
-        html += '<div class="camp-picker-section-hdr' + (sections.enabled ? " open" : "") + '" data-sec="enabled"><span>Enabled (' + filtEnabled.length + ')</span><svg class="cp-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>' +
-          '<div class="camp-picker-section-body' + (sections.enabled ? "" : " collapsed") + '" data-sec-body="enabled">' +
-          filtEnabled.map(c => '<button class="camp-picker-item' + (c.name === _campPickerValue ? " active" : "") + '" data-val="' + escapeHtml(c.name) + '" data-lbl="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) + '</button>').join("") + '</div>';
-      }
-      if (filtPaused.length) {
-        html += '<div class="camp-picker-section-hdr' + (sections.paused ? " open" : "") + '" data-sec="paused"><span>' + (filtPaused.some(c => c.status === "ENDED") ? "Paused & Ended" : "Paused") + ' (' + filtPaused.length + ')</span><svg class="cp-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>' +
-          '<div class="camp-picker-section-body' + (sections.paused ? "" : " collapsed") + '" data-sec-body="paused">' +
-          filtPaused.map(c => '<button class="camp-picker-item' + (c.name === _campPickerValue ? " active" : "") + '" data-val="' + escapeHtml(c.name) + '" data-lbl="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) + '</button>').join("") + '</div>';
-      }
+      CAMP_GROUPS.forEach(([key, label]) => {
+        const items = shown.filter(c => groupOf(c) === key);
+        if (!items.length) return;
+        // While searching every group with a match is open; otherwise each remembers its own state.
+        const open = lq ? true : sections[key] || items.some(c => c.name === _campPickerValue);
+        html += '<div class="camp-picker-section-hdr' + (open ? " open" : "") + '" data-sec="' + key + '"><span>' + label + " (" + items.length + ')</span><svg class="cp-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>' +
+          '<div class="camp-picker-section-body' + (open ? "" : " collapsed") + '" data-sec-body="' + key + '">' +
+          items.map(c => '<button class="camp-picker-item' + (c.name === _campPickerValue ? " active" : "") + '" data-val="' + escapeHtml(c.name) + '" data-lbl="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) + "</button>").join("") + "</div>";
+      });
     }
     list.innerHTML = html;
     list.querySelectorAll(".camp-picker-section-hdr").forEach(hdr => {
       hdr.addEventListener("click", () => {
         const sec = hdr.dataset.sec;
-        sections[sec] = !sections[sec];
+        sections[sec] = !hdr.classList.contains("open");
         hdr.classList.toggle("open", sections[sec]);
         const body = list.querySelector('[data-sec-body="' + sec + '"]');
         if (body) body.classList.toggle("collapsed", !sections[sec]);
