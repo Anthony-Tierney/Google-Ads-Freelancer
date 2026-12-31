@@ -3492,7 +3492,12 @@ function restoreDataCache() {
 function renderTopbarRefresh() {
   const cap = document.getElementById("topbarLastRefresh");
   if (!cap) return;
-  const d = pageRefreshTimes[currentHashPage()];
+  const page = currentHashPage();
+  let d = pageRefreshTimes[page];
+  if (page === "audithub") {
+    const ts = AUDIT_HUB_SOURCES().map(k => pageRefreshTimes[k]).filter(Boolean);
+    d = ts.length ? new Date(Math.min(...ts.map(t => +t))) : null;
+  }
   if (!d) { cap.textContent = ""; return; }
   const date = fmtShortDate(d.toISOString().slice(0, 10));
   const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -3530,6 +3535,7 @@ function globalRefresh() {
     case "locations": if (GLOBAL_ACCOUNT !== "ALL") loadLocations(); break;
     case "adschedule": if (GLOBAL_ACCOUNT !== "ALL") loadAdSchedule(); break;
     case "ngrams": if (GLOBAL_ACCOUNT !== "ALL") loadNgrams(); break;
+    case "audithub": refreshAuditHub(); break;
   }
 }
 const TYPE_CHECKBOXES = [
@@ -4928,7 +4934,7 @@ function routeFromHash() {
   else if (page === "adschedule") initAdSchedule();
   else if (page === "ngrams") initNgrams();
   else if (page === "profile") initProfilePage();
-  else if (page === "audithub") renderAuditHub();
+  else if (page === "audithub") { renderAuditHub(); renderTopbarRefresh(); }
 }
 
 function initDashboard() {
@@ -8397,9 +8403,30 @@ const AH_DETAILS = {
   },
 };
 const AH_OPEN = new Set(); // cards whose details are expanded
+const AH_BUSY = new Set(); // checks being re-run by Refresh
+// Pages whose fetch times make up the Audit page's "Last fetched" (Keywords & Negatives needs a single account).
+function AUDIT_HUB_SOURCES() { return ["audit", "assets", "bidding"].concat(GLOBAL_ACCOUNT === "ALL" ? [] : ["cannibalization"]); }
+async function refreshAuditHub() {
+  if (!signedIn) return;
+  const run = (page, fn) => { AH_BUSY.add(page); return Promise.resolve().then(fn).catch(() => {}).finally(() => { AH_BUSY.delete(page); syncAuditHub(); renderTopbarRefresh(); }); };
+  const jobs = [
+    run("audit", () => loadAudit(true)),
+    run("assets", () => loadAssets(GLOBAL_ACCOUNT)),
+    run("bidding", () => loadBidding(true)),
+  ];
+  if (GLOBAL_ACCOUNT !== "ALL") jobs.push(run("cannibalization", () => {
+    // forget the stored answer for this account and dates, then read the search terms again
+    try { const m = JSON.parse(localStorage.getItem(CANN_WARN_LS) || "{}"); delete m[cannWarnKey()]; localStorage.setItem(CANN_WARN_LS, JSON.stringify(m)); } catch {}
+    cannState.loadedKey = null;
+    return cannBackgroundCheck();
+  }));
+  syncAuditHub();
+  await Promise.all(jobs);
+}
 // { level: "red" | "amber" | "green" | "checking" | "none" | "na", text }
 function auditCardStatus(c) {
   if (!c.warn) return { level: "none", text: "No automatic check" };
+  if (AH_BUSY.has(c.page)) return { level: "checking", text: "Checking\u2026" };
   const na = c.na && c.na(); if (na) return { level: "na", text: na };
   const el = document.getElementById(c.warn);
   if (el && !el.hidden && el.classList.contains("nav-warn")) {
@@ -11657,6 +11684,7 @@ async function cannBackgroundCheck() {
     // Keep the result for the page too, unless it has loaded something newer meanwhile.
     if (cannState.loadedKey !== key) {
       cannState.terms = data.terms || []; cannState.loadedKey = key; cannState.warning = data.warning || ""; cannState.currentPage = 1;
+      setLastRefresh("cannibalization");
     }
     updateCannWarning();
   } catch { /* best-effort */ }
