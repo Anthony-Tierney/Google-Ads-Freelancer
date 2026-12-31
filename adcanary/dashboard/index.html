@@ -171,12 +171,26 @@
   .nav-section-items.collapsed { display: none; }
   /* Audit page cards */
   .ah-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; margin-top: 18px; }
-  .ah-card { --ah: var(--line); --ah-bg: var(--panel); position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 150px; padding: 18px 18px 16px 22px;
-    background: var(--ah-bg); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-align: left; font: inherit; cursor: pointer; overflow: hidden;
+  .ah-grid { align-items: start; }
+  .ah-card { --ah: var(--line); --ah-bg: var(--panel); position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 150px; padding: 18px 14px 14px 22px;
+    background: var(--ah-bg); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); overflow: hidden;
     transition: box-shadow .15s, transform .15s, border-color .15s; }
+  .ah-main { display: flex; flex-direction: column; gap: 8px; flex: 1; padding: 0 4px 0 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .ah-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+  .ah-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+  .ah-more { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+  .ah-more:hover { background: rgba(0,0,0,.06); color: var(--ink); }
+  .ah-more:focus-visible { outline: 2px solid var(--accent); }
+  .ah-more svg { width: 17px; height: 17px; transition: transform .2s; }
+  .ah-card.open .ah-more svg { transform: rotate(180deg); }
+  .ah-details { margin: 2px 4px 0 0; padding-top: 10px; border-top: 1px solid rgba(0,0,0,.08); display: flex; flex-direction: column; gap: 6px; }
+  .ah-details[hidden] { display: none; }
+  .ah-drow { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+  .ah-drow b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ah-drow b.red { color: #dc2626; }
+  .ah-drow b.amber { color: #d97706; }
   .ah-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--ah); }
   .ah-card:hover { box-shadow: 0 6px 18px rgba(0,0,0,.08); transform: translateY(-1px); border-color: var(--ah); }
-  .ah-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .ah-card.green { --ah: #16a34a; --ah-bg: rgba(22,163,74,.06); }
   .ah-card.amber { --ah: #d97706; --ah-bg: rgba(217,119,6,.07); }
   .ah-card.red   { --ah: #dc2626; --ah-bg: rgba(220,38,38,.06); }
@@ -8316,11 +8330,52 @@ const AUDIT_CARDS = [
   { page: "adschedule", icon: "adschedule", title: "Ad Scheduling", desc: "Performance by day of the week and hour of the day." },
   { page: "adcopy", icon: "adcopy", title: "Ad Copy", desc: "Your ads' headlines and descriptions, with their performance." },
   { page: "callouts", icon: "callouts", title: "Callouts", desc: "Callout assets and how they perform." },
-  { page: "audit", icon: "policy", title: "Policy Issues", desc: "Disapproved or limited ads and assets, and account suspensions.", warn: "auditNavWarn",
+  { page: "audit", icon: "policy", title: "Policy Issues", desc: "Disapproved or limited ads in enabled campaigns, and account suspensions.", warn: "auditNavWarn",
     ready: () => !document.getElementById("auditNavWarn").hidden },
   { page: "assets", icon: "assets", title: "Assets", desc: "Sitelinks, images, callouts and snippets against recommended counts.", warn: "assetsNavWarn", ready: () => assetsState.loadedAccount != null },
   { page: "landingpages", icon: "landingpages", title: "Landing Pages", desc: "The pages your ads send people to, with their performance." },
 ];
+// What each check looked at, for the card's expandable details: rows of [label, value, level 0/1/2].
+const AH_DETAILS = {
+  audit() {
+    const rows = (auditState.rows || []).filter(r => !r.loading && !r.error);
+    if (!rows.length) return null;
+    const many = rows.length > 1, sus = rows.filter(r => (r.accountStatus || "").toUpperCase() === "SUSPENDED").length;
+    const dis = rows.reduce((a, r) => a + (r.disapproved || 0), 0), lim = rows.reduce((a, r) => a + (r.limited || 0), 0);
+    return [
+      [many ? "Accounts suspended" : "Account suspended", many ? sus + " of " + rows.length : (sus ? "Yes" : "No"), sus ? 2 : 0],
+      ["No. of disapproved ads", fmtInt(dis), dis ? 2 : 0],
+      ["No. of limited ads", fmtInt(lim), lim ? 2 : 0],
+    ];
+  },
+  bidding() {
+    if (!biddingState.loaded) return null;
+    const rows = biddingState.rows.filter(r => (r.status || "").toUpperCase() === "ENABLED" && (GLOBAL_ACCOUNT === "ALL" || r.accountId === GLOBAL_ACCOUNT));
+    const withT = rows.filter(r => r.targetCpa > 0), low = withT.filter(r => r.cpaAchieved != null && r.cpaAchieved <= r.targetCpa * 0.8).length;
+    return [
+      ["Enabled campaigns with a target CPA", fmtInt(withT.length), 0],
+      ["CPA 20%+ below target", fmtInt(low), low ? 2 : 0],
+    ];
+  },
+  cannibalization() {
+    if (GLOBAL_ACCOUNT === "ALL") return null;
+    const e = cannWarnStore(cannWarnKey()); if (!e) return null;
+    return [["High-priority competing search terms", e.n != null ? fmtInt(e.n) : (e.high ? "Yes" : "None"), e.high ? 2 : 0]];
+  },
+  assets() {
+    if (assetsState.loadedAccount == null) return null;
+    const rows = assetsState.rows.filter(r => (r.status || "").toUpperCase() === "ENABLED");
+    const REC = { sitelinks: "8+", landscape: "2+", square: "5+", callouts: "10+", snippets: "1+" };
+    const out = [["Enabled campaigns checked", fmtInt(rows.length), 0]];
+    ASSET_INT_KEYS.forEach(k => {
+      const col = ASSET_COLUMNS.find(c => c.key === k), lv = rows.map(r => assetCellLevel(k, r[k] || 0));
+      const short = lv.filter(l => l > 0).length, worst = Math.max(0, ...lv);
+      out.push([(col ? col.label : k) + " (" + REC[k] + " recommended)", short ? fmtInt(short) + (short === 1 ? " campaign short" : " campaigns short") : "All OK", worst]);
+    });
+    return out;
+  },
+};
+const AH_OPEN = new Set(); // cards whose details are expanded
 // { level: "red" | "amber" | "green" | "checking" | "none" | "na", text }
 function auditCardStatus(c) {
   if (!c.warn) return { level: "none", text: "No automatic check" };
@@ -8336,15 +8391,23 @@ function auditCardStatus(c) {
 }
 function renderAuditHub() {
   const grid = document.getElementById("auditHubGrid"); if (!grid) return;
-  grid.innerHTML = AUDIT_CARDS.map(c => {
+  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+  const html = AUDIT_CARDS.map(c => {
     const st = auditCardStatus(c);
     const cls = ["red", "amber", "green"].includes(st.level) ? " " + st.level : "";
-    return '<button type="button" class="ah-card' + cls + '" data-page="' + c.page + '" aria-label="' + escapeHtml(c.title + ": " + st.text) + '">' +
-      '<div class="ah-top"><span class="ah-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + AH_ICONS[c.icon] + '</svg></span>' +
-      '<span class="ah-title">' + escapeHtml(c.title) + '</span></div>' +
-      '<div class="ah-desc">' + escapeHtml(c.desc) + '</div>' +
-      '<div class="ah-status' + (st.level === "none" || st.level === "na" ? " none" : st.level === "checking" ? " checking" : "") + '">' + escapeHtml(st.text) + '</div></button>';
+    const det = AH_DETAILS[c.page] ? AH_DETAILS[c.page]() : null, open = !!det && AH_OPEN.has(c.page);
+    const detHtml = det ? '<div class="ah-details" id="ahd-' + c.page + '"' + (open ? "" : " hidden") + '>' + det.map(([l, v, lv]) =>
+      '<div class="ah-drow"><span>' + escapeHtml(l) + '</span><b class="' + (lv === 2 ? "red" : lv === 1 ? "amber" : "") + '">' + escapeHtml(String(v)) + "</b></div>").join("") + "</div>" : "";
+    return '<div class="ah-card' + cls + (open ? " open" : "") + '" data-page="' + c.page + '">' +
+      '<button type="button" class="ah-main" aria-label="' + escapeHtml("Open " + c.title + " (" + st.text + ")") + '">' +
+        '<div class="ah-top"><span class="ah-ico">' + ICON + AH_ICONS[c.icon] + '</svg></span><span class="ah-title">' + escapeHtml(c.title) + '</span></div>' +
+        '<div class="ah-desc">' + escapeHtml(c.desc) + '</div></button>' +
+      '<div class="ah-foot"><div class="ah-status' + (st.level === "none" || st.level === "na" ? " none" : st.level === "checking" ? " checking" : "") + '">' + escapeHtml(st.text) + '</div>' +
+        (det ? '<button type="button" class="ah-more" aria-expanded="' + open + '" aria-controls="ahd-' + c.page + '" title="' + (open ? "Hide details" : "Show what was checked") + '">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' : "") +
+      "</div>" + detHtml + "</div>";
   }).join("");
+  if (renderAuditHub.last !== html) { renderAuditHub.last = html; grid.innerHTML = html; } // only redraw when something changed
 }
 // The Audit menu item shows the worst alert of its checks; the cards re-colour as checks finish.
 function syncAuditHub() {
@@ -8356,6 +8419,12 @@ function syncAuditHub() {
 }
 document.getElementById("auditHubGrid").addEventListener("click", e => {
   const card = e.target.closest(".ah-card"); if (!card) return;
+  if (e.target.closest(".ah-more")) { // expand / collapse the details
+    const p = card.dataset.page; AH_OPEN.has(p) ? AH_OPEN.delete(p) : AH_OPEN.add(p);
+    renderAuditHub(); const b = document.querySelector('.ah-card[data-page="' + p + '"] .ah-more'); if (b) b.focus();
+    return;
+  }
+  if (!e.target.closest(".ah-main")) return;
   // Open it the way its menu item did (Keywords & Negatives reopens the tab used last).
   const item = document.querySelector('.audit-nav-hidden .nav-item[data-page="' + card.dataset.page + '"]') || (card.dataset.page === "cannibalization" && document.getElementById("navKwNeg"));
   if (item) item.click(); else location.hash = "#" + card.dataset.page;
@@ -11527,12 +11596,12 @@ const CANN_PRIORITY = { 3: "High", 2: "Medium", 1: "Low", 0: "Resolved" };
 // The result is remembered per account + date range for 12 hours, so the warning shows on other
 // pages without re-reading search terms; cannBackgroundCheck() fills it in when it's unknown.
 const CANN_WARN_LS = "cannHigh_v1", CANN_WARN_TTL = 12 * 3600 * 1000;
-function cannWarnStore(key, high) {
+function cannWarnStore(key, high, count) {
   let m = {}; try { m = JSON.parse(localStorage.getItem(CANN_WARN_LS) || "{}"); } catch {}
   if (high === undefined) { const e = m[key]; return e && Date.now() - e.at < CANN_WARN_TTL ? e : null; }
   const now = Date.now();
   Object.keys(m).forEach(k => { if (now - m[k].at > CANN_WARN_TTL) delete m[k]; });
-  m[key] = { high, at: now };
+  m[key] = { high, n: count, at: now };
   try { localStorage.setItem(CANN_WARN_LS, JSON.stringify(m)); } catch {}
 }
 const cannWarnKey = () => GLOBAL_ACCOUNT + "|" + rangeToGAQL(SHARED_DATE_RANGE);
@@ -11543,8 +11612,8 @@ function showCannWarning(on) {
 function updateCannWarning() {
   if (GLOBAL_ACCOUNT === "ALL") { showCannWarning(false); return; }
   if (cannState.loadedKey === cannWarnKey()) {
-    const high = cannFilteredTerms().some(t => cannPriorityRank(t) === 3);
-    cannWarnStore(cannWarnKey(), high);
+    const n = cannFilteredTerms().filter(t => cannPriorityRank(t) === 3).length, high = n > 0;
+    cannWarnStore(cannWarnKey(), high, n);
     showCannWarning(high);
     return;
   }
