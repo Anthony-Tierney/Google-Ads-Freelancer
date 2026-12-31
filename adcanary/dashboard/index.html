@@ -6645,7 +6645,7 @@ function colWidthSimple(c) {
   if (c.key === "name" || c.key === "account") return 200;
   return c.align === "num" ? 130 : 150;
 }
-function wireColumnResize(ids, widths, onSort, onReorder) {
+function wireColumnResize(ids, widths, onSort, onReorder, fixedKeys) {
   document.querySelectorAll("#" + ids.thead + " th").forEach(th => {
     const handle = document.createElement("div");
     handle.className = "resize-handle";
@@ -6662,7 +6662,7 @@ function wireColumnResize(ids, widths, onSort, onReorder) {
       onSort(th.dataset.col);
     });
   });
-  if (onReorder) enableColReorder(ids.thead, onReorder);
+  if (onReorder) enableColReorder(ids.thead, onReorder, fixedKeys);
 }
 
 // ---- Column drag-to-reorder (desktop only) ----
@@ -6680,11 +6680,17 @@ function applyColumnOrder(cols, order) {
   return cols.map(c => (inOrder.has(c.key) ? ordered[oi++] : c));
 }
 // Make a thead's <th>s draggable to reorder; calls onReorder(newKeyArray) on drop. Desktop only.
-function enableColReorder(theadId, onReorder) {
+// fixedKeys: columns that can't be moved and always stay first (e.g. the location name).
+function enableColReorder(theadId, onReorder, fixedKeys) {
   if (!COL_DRAG_ENABLED) return;
+  const fixed = fixedKeys || [];
   const ths = [...document.querySelectorAll("#" + theadId + " th")];
   let dragKey = null;
   ths.forEach(th => {
+    if (fixed.includes(th.dataset.col)) {
+      th.addEventListener("dragover", e => { if (dragKey) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "none"; } });
+      return;
+    }
     th.setAttribute("draggable", "true");
     th.classList.add("col-draggable");
     th.addEventListener("dragstart", (e) => {
@@ -6707,7 +6713,7 @@ function enableColReorder(theadId, onReorder) {
       const to = keys.indexOf(targetKey);
       keys.splice(to, 0, dragKey);
       dragKey = null;
-      onReorder(keys);
+      onReorder(fixed.filter(k => keys.includes(k)).concat(keys.filter(k => !fixed.includes(k))));
     });
   });
 }
@@ -10324,7 +10330,7 @@ const GEO_DEFAULT_VISIBLE = ["clicks", "conversions", "cpa"];
 geoState.visible = new Set(savedColVisible("geocoverage") || GEO_DEFAULT_VISIBLE);
 geoState.openColGroups = new Set(["geoColsPop_g0"]);
 geoState.heatmap = !!geoState.heatmap;
-function geoShownCols() { return GEO_COLUMNS.filter(c => c.locked || geoState.visible.has(c.key)); }
+function geoShownCols() { return applyColumnOrder(GEO_COLUMNS.filter(c => c.locked || geoState.visible.has(c.key)), colOrder("geocoverage")); }
 function syncGeoColsCount() { document.getElementById("geoColsCount").textContent = geoState.visible.size; }
 function renderGeoColsPop() {
   renderGroupedCols("geoColsPop", GEO_COLUMNS.filter(c => !c.locked), ["Metrics"], geoState.visible, geoState.openColGroups, key => {
@@ -10537,7 +10543,7 @@ const LOC_STATUS_BOXES = [["locStatusEnabled", "ENABLED"], ["locStatusPaused", "
 function locShownCols() {
   LOC_COLUMNS[0].label = locLevel()[1];
   const country = locState.level === "country";
-  return LOC_COLUMNS.filter(c => c.locked || (locState.visible.has(c.key) && (!c.countryOnly || country)));
+  return applyColumnOrder(LOC_COLUMNS.filter(c => c.locked || (locState.visible.has(c.key) && (!c.countryOnly || country))), colOrder("locations"));
 }
 function renderLocLevelPop() {
   const pop = document.getElementById("locLevelPop");
@@ -10784,7 +10790,7 @@ function renderLocTable() {
     locState.sort = s.key === k ? { key: k, dir: s.dir === "desc" ? "asc" : "desc" } : { key: k, dir: "desc" };
     locState.currentPage = 1;
     renderLocations();
-  });
+  }, keys => { setColOrder("locations", keys); renderLocations(); }, cols.filter(c => c.locked).map(c => c.key));
   uiSave("locations", { sort: locState.sort, columnWidths: locState.columnWidths, pageSize: locState.pageSize });
 }
 
@@ -11797,7 +11803,7 @@ function renderGeoCoverage() {
     const s = geoState.sort;
     geoState.sort = s.key === k ? { key: k, dir: s.dir === "desc" ? "asc" : "desc" } : { key: k, dir: "desc" };
     renderGeoCoverage();
-  });
+  }, keys => { setColOrder("geocoverage", keys); renderGeoCoverage(); }, cols.filter(c => c.locked).map(c => c.key));
   uiSave("geocoverage", { sort: geoState.sort, columnWidths: geoState.columnWidths, sideWidth: geoState.sideWidth, dateRange: geoState.dateRange });
 
   const exEl = document.getElementById("geoExcluded");
