@@ -6153,7 +6153,7 @@ async function init() {
         updateAssetsNavWarning();
         updateBiddingNavWarning();
         if (auditState.rows.length && !auditState.rows.some(r => r.loading)) {
-          updateAuditNav(auditState.rows.some(r => (r.disapproved > 0) || (r.limited > 0) || ((r.accountStatus || "").toUpperCase() === "SUSPENDED")));
+          updateAuditNav(auditLevel());
         }
         if (!logosLoaded) loadLogos();
         return;
@@ -7855,6 +7855,12 @@ function initAudit() {
   else { renderAuditTable(); renderAuditSummary(); }
 }
 
+function auditRowLevel(r) {
+  if (!r || r.loading || r.error) return 0;
+  if ((r.accountStatus || "").toUpperCase() === "SUSPENDED" || r.disapproved > 0 || r.assetDisapproved > 0 || r.kwDisapproved > 0) return 2;
+  return (r.limited > 0 || r.assetLimited > 0) ? 1 : 0;
+}
+const auditLevel = () => (auditState.rows || []).reduce((m, r) => Math.max(m, auditRowLevel(r)), 0);
 async function loadAudit(force) {
   if (auditState.loaded && !force) return;
   auditState.loaded = true;
@@ -7870,6 +7876,10 @@ async function loadAudit(force) {
       row.accountStatus = d.accountStatus;
       row.disapproved = d.disapproved || 0;
       row.limited = d.limited || 0;
+      row.assetDisapproved = d.assetDisapproved || 0;
+      row.assetLimited = d.assetLimited || 0;
+      row.kwDisapproved = d.kwDisapproved || 0;
+      row.checks = d.checks || { ads: true, assets: false, keywords: false }; // older audit.js: ads only
       row.issues = d.issues || [];
       row.error = (d.error && d.accountStatus === undefined) ? (d.error) : null;
     } catch {
@@ -7900,8 +7910,7 @@ function renderAuditTable() {
   document.getElementById("aud-colgroup").innerHTML = colgroupHtml(AUDIT_COLS, auditState.columnWidths);
   document.getElementById("aud-thead").innerHTML = "<tr>" +
     AUDIT_COLS.map(c => '<th class="txt" data-col="' + c.key + '">' + c.label + "</th>").join("") + "</tr>";
-  const auditAny = auditState.rows.some(r => !r.loading && ((r.disapproved > 0) || (r.limited > 0) || ((r.accountStatus || "").toUpperCase() === "SUSPENDED")));
-  if (!auditState.rows.some(r => r.loading)) updateAuditNav(auditAny);
+  if (!auditState.rows.some(r => r.loading)) updateAuditNav(auditLevel());
   persistUi("audit", auditState);
 
   const pageRows = pageSlice(auditState.rows, auditState);
@@ -7917,14 +7926,19 @@ function renderAuditTable() {
     }
     const flags = [];
     if ((r.accountStatus || "").toUpperCase() === "SUSPENDED") flags.push('<span class="issue-tag suspended">Account suspended</span>');
-    if (r.disapproved > 0) flags.push('<span class="issue-tag disapproved">' + r.disapproved + ' disapproved</span>');
-    if (r.limited > 0) flags.push('<span class="issue-tag limited">' + r.limited + ' limited</span>');
+    const tag = (cls, n, what) => { if (n > 0) flags.push('<span class="issue-tag ' + cls + '">' + n + " " + what + "</span>"); };
+    tag("disapproved", r.disapproved, "disapproved " + (r.disapproved === 1 ? "ad" : "ads"));
+    tag("disapproved", r.assetDisapproved, "disapproved " + (r.assetDisapproved === 1 ? "asset" : "assets"));
+    tag("disapproved", r.kwDisapproved, "disapproved " + (r.kwDisapproved === 1 ? "keyword" : "keywords"));
+    tag("limited", r.limited, "limited " + (r.limited === 1 ? "ad" : "ads"));
+    tag("limited", r.assetLimited, "limited " + (r.assetLimited === 1 ? "asset" : "assets"));
     if (!flags.length) flags.push('<span class="issue-tag clean">No issues</span>');
 
     let details = "";
     if (r.issues && r.issues.length) {
       const sample = r.issues.slice(0, 5).map(x =>
-        "• " + escapeHtml(x.campaign || "—") + (x.adGroup ? " › " + escapeHtml(x.adGroup) : "") + " — " + escapeHtml(titleCase(x.status || ""))).join("<br>");
+        "• " + (x.type ? "<strong>" + escapeHtml(x.type) + "</strong> " : "") + (x.detail ? "\u201c" + escapeHtml(x.detail) + "\u201d " : "") +
+        escapeHtml(x.campaign || "—") + (x.adGroup ? " › " + escapeHtml(x.adGroup) : "") + " — " + escapeHtml(auditStatusText(x.status))).join("<br>");
       const more = r.issues.length > 5 ? "<br><em>+ " + (r.issues.length - 5) + " more</em>" : "";
       details = "<div class='aud-detail'>" + sample + more + "</div>";
     } else {
@@ -7940,19 +7954,22 @@ function renderAuditTable() {
   wireColumnResize({ colgroup: "aud-colgroup", thead: "aud-thead", tbody: "aud-tbody", tfoot: "aud-tfoot" }, auditState.columnWidths, () => {});
 }
 
+function auditStatusText(st) {
+  return ({ DISAPPROVED: "Disapproved", APPROVED_LIMITED: "Limited", AREA_OF_INTEREST_ONLY: "Limited (some locations only)" })[st] || titleCase(st || "");
+}
 function renderAuditSummary() {
   const rows = auditState.rows;
   const done = rows.filter(r => !r.loading);
-  const withIssues = done.filter(r => (r.disapproved > 0) || (r.limited > 0) || (r.accountStatus || "").toUpperCase() === "SUSPENDED").length;
-  const disapproved = done.reduce((a, r) => a + (r.disapproved || 0), 0);
-  const limited = done.reduce((a, r) => a + (r.limited || 0), 0);
+  const withIssues = done.filter(r => auditRowLevel(r) > 0).length;
+  const disapproved = done.reduce((a, r) => a + (r.disapproved || 0) + (r.assetDisapproved || 0) + (r.kwDisapproved || 0), 0);
+  const limited = done.reduce((a, r) => a + (r.limited || 0) + (r.assetLimited || 0), 0);
   const suspended = done.filter(r => (r.accountStatus || "").toUpperCase() === "SUSPENDED").length;
   const card = (cls, num, lbl) => '<div class="audit-card ' + cls + '"><div class="num-big">' + num + '</div><div class="lbl">' + lbl + "</div></div>";
   document.getElementById("auditSummary").innerHTML =
     card("", rows.length, "Accounts") +
-    card(withIssues ? "warn" : "ok", withIssues, "With issues") +
-    card(disapproved ? "bad" : "ok", disapproved, "Disapproved ads") +
-    card(limited ? "warn" : "ok", limited, "Limited ads") +
+    card(withIssues ? (done.some(r => auditRowLevel(r) === 2) ? "bad" : "warn") : "ok", withIssues, "With issues") +
+    card(disapproved ? "bad" : "ok", disapproved, "Disapproved (ads, assets, keywords)") +
+    card(limited ? "warn" : "ok", limited, "Limited (ads, assets)") +
     card(suspended ? "bad" : "ok", suspended, "Suspended");
 }
 
@@ -8330,7 +8347,7 @@ const AUDIT_CARDS = [
   { page: "adschedule", icon: "adschedule", title: "Ad Scheduling", desc: "Performance by day of the week and hour of the day." },
   { page: "adcopy", icon: "adcopy", title: "Ad Copy", desc: "Your ads' headlines and descriptions, with their performance." },
   { page: "callouts", icon: "callouts", title: "Callouts", desc: "Callout assets and how they perform." },
-  { page: "audit", icon: "policy", title: "Policy Issues", desc: "Disapproved or limited ads in enabled campaigns, and account suspensions.", warn: "auditNavWarn",
+  { page: "audit", icon: "policy", title: "Policy Issues", desc: "Disapproved or limited ads, assets and keywords that could be showing, and account suspensions.", warn: "auditNavWarn",
     ready: () => !document.getElementById("auditNavWarn").hidden },
   { page: "assets", icon: "assets", title: "Assets", desc: "Sitelinks, images, callouts and snippets against recommended counts.", warn: "assetsNavWarn", ready: () => assetsState.loadedAccount != null },
   { page: "landingpages", icon: "landingpages", title: "Landing Pages", desc: "The pages your ads send people to, with their performance." },
@@ -8341,11 +8358,15 @@ const AH_DETAILS = {
     const rows = (auditState.rows || []).filter(r => !r.loading && !r.error);
     if (!rows.length) return null;
     const many = rows.length > 1, sus = rows.filter(r => (r.accountStatus || "").toUpperCase() === "SUSPENDED").length;
-    const dis = rows.reduce((a, r) => a + (r.disapproved || 0), 0), lim = rows.reduce((a, r) => a + (r.limited || 0), 0);
+    const sum = k => rows.reduce((a, r) => a + (r[k] || 0), 0);
+    const part = (k, label, key, lvl) => { const ok = rows.every(r => !r.checks || r.checks[k] !== false); const n = sum(key); return [label, ok ? fmtInt(n) : "Couldn't check", ok && n ? lvl : 0]; };
     return [
       [many ? "Accounts suspended" : "Account suspended", many ? sus + " of " + rows.length : (sus ? "Yes" : "No"), sus ? 2 : 0],
-      ["No. of disapproved ads", fmtInt(dis), dis ? 2 : 0],
-      ["No. of limited ads", fmtInt(lim), lim ? 2 : 0],
+      part("ads", "Disapproved ads", "disapproved", 2),
+      part("ads", "Limited ads", "limited", 1),
+      part("assets", "Disapproved assets", "assetDisapproved", 2),
+      part("assets", "Limited assets", "assetLimited", 1),
+      part("keywords", "Disapproved keywords", "kwDisapproved", 2),
     ];
   },
   bidding() {
@@ -8429,13 +8450,15 @@ document.getElementById("auditHubGrid").addEventListener("click", e => {
   const item = document.querySelector('.audit-nav-hidden .nav-item[data-page="' + card.dataset.page + '"]') || (card.dataset.page === "cannibalization" && document.getElementById("navKwNeg"));
   if (item) item.click(); else location.hash = "#" + card.dataset.page;
 });
-function updateAuditNav(hasFlags) {
+// level: 2 red (suspended or anything disapproved), 1 amber (limited only), 0 clean (smiley).
+function updateAuditNav(level) {
   const el = document.getElementById("auditNavWarn");
   if (!el) return;
+  level = level === true ? 2 : (level || 0);
   el.hidden = false;
-  el.className = hasFlags ? "nav-warn red" : "nav-ok";
-  el.title = hasFlags ? "Policy issues found" : "No policy issues";
-  el.innerHTML = hasFlags ? NAV_TRIANGLE_SVG : NAV_SMILEY_SVG;
+  el.className = level === 2 ? "nav-warn red" : level === 1 ? "nav-warn" : "nav-ok";
+  el.title = level === 2 ? "Disapproved items or a suspended account" : level === 1 ? "Limited ads or assets" : "No policy issues";
+  el.innerHTML = level ? NAV_TRIANGLE_SVG : NAV_SMILEY_SVG;
   syncSectionWarnings();
 }
 // Amber(1)/red(2) level for an Assets count cell, mirroring assetCellHtml thresholds.
