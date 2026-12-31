@@ -7,6 +7,7 @@
 //     disapproved, limited,                 // ads
 //     assetDisapproved, assetLimited,       // assets linked to the account, campaigns or ad groups
 //     kwDisapproved,                        // keywords
+//     verification: { checked, required, status, deadline }, // advertiser identity verification
 //     checks: { ads, assets, keywords },    // false if that part couldn't be read
 //     issues: [{ type, campaign, adGroup, status, detail }] }
 // "Limited" = approved with restrictions (APPROVED_LIMITED, or AREA_OF_INTEREST_ONLY: shows only in some locations).
@@ -21,7 +22,9 @@ export async function onRequestGet(context) {
   const refreshToken = await getRefreshToken(context);
   if (!refreshToken) return json({ error: "Not signed in" }, 401);
 
-  const customerId = new URL(request.url).searchParams.get("customerId");
+  const params = new URL(request.url).searchParams;
+  const customerId = params.get("customerId");
+  const fresh = params.get("fresh") === "1"; // Refresh button: skip the cached verification answer
   if (!customerId) return json({ error: "Missing customerId" }, 400);
   const cleanId = customerId.replace(/-/g, "");
   const accessToken = await getAccessToken(env, refreshToken);
@@ -39,7 +42,8 @@ export async function onRequestGet(context) {
   const out = { accountStatus, disapproved: 0, limited: 0, assetDisapproved: 0, assetLimited: 0, kwDisapproved: 0, checks: { ads: true, assets: true, keywords: true }, issues: [] };
   const note = (x) => { if (out.issues.length < MAX_ISSUES) out.issues.push(x); };
 
-  // 2) Ads, 3) assets, 4) keywords — run together; each part is best-effort.
+  // 2) Ads, 3) assets, 4) keywords, 5) advertiser verification — run together; each part is best-effort.
+  const verificationP = readVerification(env, cleanId, fresh, () => adsRequest(env, accessToken, `customers/${cleanId}/getIdentityVerification`, undefined, undefined, { maxAttempts: 2 }));
   const [ads, assets, keywords] = await Promise.allSettled([
     search(`
       SELECT campaign.id, campaign.name, ad_group.name, ad_group_ad.policy_summary.approval_status
@@ -84,6 +88,8 @@ export async function onRequestGet(context) {
     });
   } else out.checks.keywords = false;
 
+  out.verification = await verificationP;
+
   // Problems first: disapproved before limited.
   out.issues.sort((a, b) => (a.status === "DISAPPROVED" ? 0 : 1) - (b.status === "DISAPPROVED" ? 0 : 1));
   return json(out);
@@ -116,6 +122,25 @@ async function readAssets(search, live) {
   (camp.results || []).filter(live).forEach((r) => add(r.asset, r.campaignAsset?.fieldType, r.campaign?.name || null, null));
   (adg.results || []).filter(live).forEach((r) => add(r.asset, r.adGroupAsset?.fieldType, r.campaign?.name || null, r.adGroup?.name || null));
   return found;
+}
+
+// Advertiser identity verification. An empty answer means Google doesn't require it for this account.
+// Google rate-limits this call more tightly than others, so answers are kept for 12 hours.
+// status: SUCCESS (verified), PENDING_USER_ACTION (not started / not finished), PENDING_REVIEW, FAILURE.
+async function readVerification(env, cid, fresh, fetchIt) {
+  const key = "idv:v1:" + cid;
+  if (!fresh) { try { const hit = env.SESSIONS && await env.SESSIONS.get(key, "json"); if (hit) return hit; } catch {} }
+  try {
+    const r = await fetchIt();
+    const v = (r && r.identityVerification && r.identityVerification[0]) || null;
+    const out = v
+      ? { checked: true, required: true, status: v.verificationProgress?.programStatus || "UNKNOWN", deadline: v.identityVerificationRequirement?.verificationCompletionDeadlineTime || null }
+      : { checked: true, required: false, status: null, deadline: null };
+    try { if (env.SESSIONS) await env.SESSIONS.put(key, JSON.stringify(out), { expirationTtl: 12 * 3600 }); } catch {}
+    return out;
+  } catch (e) {
+    return { checked: false, required: null, status: null, deadline: null, error: errText(e, "Couldn't read verification status") };
+  }
 }
 
 // Ended = an ENABLED campaign past its end date. The API only shows this via
