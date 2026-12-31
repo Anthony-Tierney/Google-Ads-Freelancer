@@ -78,6 +78,7 @@
   .sidebar.collapsed .nav-ok,
   .sidebar.collapsed .nav-section-items { display: none; }
   .sidebar.collapsed .nav-heading { justify-content: center; padding: 10px 0; }
+  .sidebar.collapsed .nav-item.nav-top { justify-content: center; padding: 10px 0; }
   .sidebar.collapsed .app-logo { justify-content: center; padding: 14px 0; }
   .sidebar.collapsed .app-logo-mark { width: 32px; height: 32px; border-radius: 8px; }
   .sidebar-collapse-btn {
@@ -210,6 +211,12 @@
   .nav-heading.nav-subheading { margin: 0; padding: 10px 14px 10px 39px; border-radius: 0; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; }
   .nav-subitems .nav-sub { padding-left: 50px; line-height: 1.35; }
   /* A page that also has pages under it (Performance Overview): the name opens the page, the arrow opens the list. */
+  .nav-item.nav-top { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; padding: 10px 14px 10px 12px; border-left: 0; border-radius: 6px;
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .nav-item.nav-top:hover { color: var(--ink); }
+  .nav-item.nav-top .nh-ico { width: 16px; height: 16px; flex: none; stroke: currentColor; }
+  .nav-item.nav-top .nh-label { flex: 1; }
+  .nav-item.nav-top.active { color: var(--accent); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); border-radius: 0 6px 6px 0; }
   .nav-parent { position: relative; }
   .nav-parent > .nav-item { padding-right: 40px; }
   .nav-heading.nav-sub-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; margin: 0; padding: 0; justify-content: center; border-radius: 6px; }
@@ -1168,13 +1175,12 @@
     <button class="nav-heading" data-section="accounts">
       <svg class="nh-ico" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span class="nh-label">Accounts</span>
-      <span class="nav-section-warn" id="sectionWarnAccounts" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
       <svg class="nh-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
     </button>
     <div class="nav-section-items" data-section="accounts">
       <div class="nav-parent">
-        <a href="#" class="nav-item nav-sub" data-page="reporting">Performance Overview</a>
-        <button class="nav-heading nav-sub-toggle" data-section="perf" aria-label="Show or hide Performance Overview pages">
+        <a href="#" class="nav-item nav-sub" data-page="reporting">Overview</a>
+        <button class="nav-heading nav-sub-toggle" data-section="perf" aria-label="Show or hide Overview pages">
           <svg class="nh-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
       </div>
@@ -1193,8 +1199,12 @@
         <a href="#" class="nav-item nav-sub" data-page="geocoverage">Performance by Targeted Location</a>
         <a href="#" class="nav-item nav-sub" data-page="locations">Performance by User Location</a>
       </div>
-      <a href="#" class="nav-item nav-sub" data-page="audithub" data-pages="audithub bidding cannibalization negatives ngrams audit assets" id="navAuditHub">Audit<span class="nav-warn" id="auditHubWarn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></a>
     </div>
+    <!-- Audit: a main menu item that is a page of its own (no list underneath). -->
+    <a href="#" class="nav-item nav-top" data-page="audithub" data-pages="audithub bidding cannibalization negatives ngrams audit assets" id="navAuditHub">
+      <svg class="nh-ico" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 3.8 8.6 9 10 5.2-1.4 9-5 9-10V6l-9-4z"/><path d="m9 12 2 2 4-4"/></svg>
+      <span class="nh-label">Audit</span><span class="nav-warn" id="auditHubWarn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+    </a>
     <!-- The audit pages are opened from the Audit page's cards. Their menu items stay here, hidden,
          because their alert icons are what colour the cards (and they keep links to each page working). -->
     <div class="audit-nav-hidden" hidden>
@@ -1601,7 +1611,7 @@
             </div>
           </div>
           <div class="rep-intro">
-            <h2 class="rep-intro-title">Performance Overview</h2>
+            <h2 class="rep-intro-title">Overview</h2>
             <p class="rep-intro-text">Change the date above to filter the report below. Select one or more metrics below to populate the display graph.</p>
           </div>
           <div id="repLoading" class="state"><div class="spinner"></div>Loading reporting…</div>
@@ -8327,7 +8337,6 @@ function setNavWarn(id, level) {
 function syncSectionWarnings() {
   // Map: sectionId -> array of child warning element IDs to check
   const SECTION_WARNS = {
-    accounts:  ["auditHubWarn"],
     tools:     ["bpNavWarn", "usNavWarn"],
   };
   try { syncAuditHub(); } catch {} // may run before the Audit page's code has loaded
