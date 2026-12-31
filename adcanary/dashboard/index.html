@@ -209,6 +209,10 @@
   /* A sub-menu inside a section (Accounts › Locations) */
   .nav-heading.nav-subheading { margin: 0; padding: 10px 14px 10px 39px; border-radius: 0; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; }
   .nav-subitems .nav-sub { padding-left: 50px; line-height: 1.35; }
+  /* A page that also has pages under it (Performance Overview): the name opens the page, the arrow opens the list. */
+  .nav-parent { position: relative; }
+  .nav-parent > .nav-item { padding-right: 40px; }
+  .nav-heading.nav-sub-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; margin: 0; padding: 0; justify-content: center; border-radius: 6px; }
   /* Suggested Negatives */
   .neg-summary { margin: 0 0 12px; font-size: 14px; color: var(--ink); }
   .neg-summary strong { font-variant-numeric: tabular-nums; }
@@ -1168,7 +1172,18 @@
       <svg class="nh-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
     </button>
     <div class="nav-section-items" data-section="accounts">
-      <a href="#" class="nav-item nav-sub" data-page="reporting">Performance Overview</a>
+      <div class="nav-parent">
+        <a href="#" class="nav-item nav-sub" data-page="reporting">Performance Overview</a>
+        <button class="nav-heading nav-sub-toggle" data-section="perf" aria-label="Show or hide Performance Overview pages">
+          <svg class="nh-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+      <div class="nav-section-items nav-subitems" data-section="perf">
+        <a href="#" class="nav-item nav-sub" data-page="adcopy">Ad Copy</a>
+        <a href="#" class="nav-item nav-sub" data-page="landingpages">Landing Pages</a>
+        <a href="#" class="nav-item nav-sub" data-page="callouts">Callouts</a>
+        <a href="#" class="nav-item nav-sub" data-page="adschedule">Ad Scheduling</a>
+      </div>
       <a href="#" class="nav-item nav-sub" data-page="structure">Structure</a>
       <button class="nav-heading nav-subheading" data-section="geo">
         <span class="nh-label">Locations</span>
@@ -1178,19 +1193,15 @@
         <a href="#" class="nav-item nav-sub" data-page="geocoverage">Performance by Targeted Location</a>
         <a href="#" class="nav-item nav-sub" data-page="locations">Performance by User Location</a>
       </div>
-      <a href="#" class="nav-item nav-sub" data-page="audithub" data-pages="audithub bidding cannibalization negatives ngrams adschedule adcopy callouts audit assets landingpages" id="navAuditHub">Audit<span class="nav-warn" id="auditHubWarn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></a>
+      <a href="#" class="nav-item nav-sub" data-page="audithub" data-pages="audithub bidding cannibalization negatives ngrams audit assets" id="navAuditHub">Audit<span class="nav-warn" id="auditHubWarn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></a>
     </div>
     <!-- The audit pages are opened from the Audit page's cards. Their menu items stay here, hidden,
          because their alert icons are what colour the cards (and they keep links to each page working). -->
     <div class="audit-nav-hidden" hidden>
       <a href="#" class="nav-item nav-sub" data-page="bidding">Bidding Strategies<span class="nav-warn" id="bidNavWarn" hidden title="CPA running below target on one or more campaigns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></a>
       <a href="#" class="nav-item nav-sub" data-page="cannibalization" data-pages="cannibalization negatives ngrams" id="navKwNeg">Keywords &amp; Negatives<span class="nav-warn red" id="kwnegNavWarn" hidden title="High-priority cannibalization: search terms where campaigns are competing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></a>
-      <a href="#" class="nav-item nav-sub" data-page="adschedule">Ad Scheduling</a>
-      <a href="#" class="nav-item nav-sub" data-page="adcopy">Ad Copy</a>
-      <a href="#" class="nav-item nav-sub" data-page="callouts">Callouts</a>
       <a href="#" class="nav-item nav-sub" data-page="audit">Policy Issues<span class="nav-warn" id="auditNavWarn" hidden title="Policy issues found"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></a>
       <a href="#" class="nav-item nav-sub" data-page="assets">Assets<span class="nav-warn" id="assetsNavWarn" hidden title="Assets missing or below recommended counts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></a>
-      <a href="#" class="nav-item nav-sub" data-page="landingpages">Landing Pages</a>
     </div>
     <button class="nav-heading" data-section="tools">
       <svg class="nh-ico" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
@@ -6059,10 +6070,10 @@ const SIDEBAR_COLLAPSED_KEY = "sidebarCollapsed";
 })();
 
 // ---------- Collapsible nav sections ----------
-const NAV_SECTIONS = ["accounts", "geo", "campaigns", "tools"];
+const NAV_SECTIONS = ["accounts", "perf", "geo", "campaigns", "tools"];
 const NAV_OPEN_KEY = "navOpenSections";
 
-const NAV_SECTIONS_ALL = ["accounts", "geo", "campaigns", "tools"];
+const NAV_SECTIONS_ALL = ["accounts", "perf", "geo", "campaigns", "tools"];
 
 function loadNavSections() {
   try {
@@ -6071,6 +6082,7 @@ function loadNavSections() {
     if (stored === null) return new Set(NAV_SECTIONS_ALL);
     const open = new Set(JSON.parse(stored));
     if (!localStorage.getItem("navGeoAdded")) { localStorage.setItem("navGeoAdded", "1"); open.add("geo"); localStorage.setItem(NAV_OPEN_KEY, JSON.stringify([...open])); } // new sub-menu starts open
+    if (!localStorage.getItem("navPerfAdded")) { localStorage.setItem("navPerfAdded", "1"); open.add("perf"); localStorage.setItem(NAV_OPEN_KEY, JSON.stringify([...open])); }
     return open;
   } catch { return new Set(NAV_SECTIONS_ALL); }
 }
@@ -8358,13 +8370,9 @@ const AUDIT_CARDS = [
   { page: "bidding", icon: "bidding", title: "Bidding Strategies", desc: "Bid strategies and targets, and how each campaign is doing against its target.", warn: "bidNavWarn", ready: () => !!biddingState.loaded },
   { page: "cannibalization", icon: "kwneg", title: "Keywords & Negatives", desc: "Search terms competing across campaigns, suggested negatives and n-grams.", warn: "kwnegNavWarn",
     ready: () => GLOBAL_ACCOUNT !== "ALL" && !!cannWarnStore(cannWarnKey()), na: () => GLOBAL_ACCOUNT === "ALL" ? "Choose a single account to check" : "" },
-  { page: "adschedule", icon: "adschedule", title: "Ad Scheduling", desc: "Performance by day of the week and hour of the day." },
-  { page: "adcopy", icon: "adcopy", title: "Ad Copy", desc: "Your ads' headlines and descriptions, with their performance." },
-  { page: "callouts", icon: "callouts", title: "Callouts", desc: "Callout assets and how they perform." },
   { page: "audit", icon: "policy", title: "Policy Issues", desc: "Disapproved or limited ads, assets and keywords, advertiser verification, and account suspensions.", warn: "auditNavWarn",
     ready: () => !document.getElementById("auditNavWarn").hidden },
   { page: "assets", icon: "assets", title: "Assets", desc: "Sitelinks, images, callouts and snippets against recommended counts.", warn: "assetsNavWarn", ready: () => assetsState.loadedAccount != null },
-  { page: "landingpages", icon: "landingpages", title: "Landing Pages", desc: "The pages your ads send people to, with their performance." },
 ];
 // What each check looked at, for the card's expandable details: rows of [label, value, level 0/1/2].
 const AH_DETAILS = {
