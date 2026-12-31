@@ -169,6 +169,29 @@
   .nav-heading.open .nh-chevron { transform: rotate(90deg); }
   .nav-section-items { overflow: hidden; }
   .nav-section-items.collapsed { display: none; }
+  /* Audit page cards */
+  .ah-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; margin-top: 18px; }
+  .ah-card { --ah: var(--line); --ah-bg: var(--panel); position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 150px; padding: 18px 18px 16px 22px;
+    background: var(--ah-bg); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-align: left; font: inherit; cursor: pointer; overflow: hidden;
+    transition: box-shadow .15s, transform .15s, border-color .15s; }
+  .ah-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--ah); }
+  .ah-card:hover { box-shadow: 0 6px 18px rgba(0,0,0,.08); transform: translateY(-1px); border-color: var(--ah); }
+  .ah-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ah-card.green { --ah: #16a34a; --ah-bg: rgba(22,163,74,.06); }
+  .ah-card.amber { --ah: #d97706; --ah-bg: rgba(217,119,6,.07); }
+  .ah-card.red   { --ah: #dc2626; --ah-bg: rgba(220,38,38,.06); }
+  .ah-top { display: flex; align-items: center; gap: 10px; }
+  .ah-ico { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 9px; background: var(--line-soft); color: var(--muted); }
+  .ah-card.green .ah-ico, .ah-card.amber .ah-ico, .ah-card.red .ah-ico { background: var(--panel); color: var(--ah); }
+  .ah-ico svg { width: 18px; height: 18px; }
+  .ah-title { font-size: 15.5px; font-weight: 640; }
+  .ah-desc { font-size: 13px; color: var(--muted); line-height: 1.4; flex: 1; }
+  .ah-status { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 560; color: var(--muted); }
+  .ah-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+  .ah-card.green .ah-status, .ah-card.amber .ah-status, .ah-card.red .ah-status { color: var(--ah); }
+  .ah-status.none::before { background: transparent; border: 1.5px solid currentColor; box-sizing: border-box; }
+  .ah-status.checking::before { animation: ahPulse 1.1s ease-in-out infinite; }
+  @keyframes ahPulse { 50% { opacity: .25; } }
   /* A sub-menu inside a section (Accounts › Locations) */
   .nav-heading.nav-subheading { margin: 0; padding: 10px 14px 10px 39px; border-radius: 0; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; }
   .nav-subitems .nav-sub { padding-left: 50px; line-height: 1.35; }
@@ -1127,6 +1150,7 @@
     <button class="nav-heading" data-section="accounts">
       <svg class="nh-ico" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span class="nh-label">Accounts</span>
+      <span class="nav-section-warn" id="sectionWarnAccounts" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
       <svg class="nh-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
     </button>
     <div class="nav-section-items" data-section="accounts">
@@ -1140,14 +1164,11 @@
         <a href="#" class="nav-item nav-sub" data-page="geocoverage">Performance by Targeted Location</a>
         <a href="#" class="nav-item nav-sub" data-page="locations">Performance by User Location</a>
       </div>
+      <a href="#" class="nav-item nav-sub" data-page="audithub" data-pages="audithub bidding cannibalization negatives ngrams adschedule adcopy callouts audit assets landingpages" id="navAuditHub">Audit<span class="nav-warn" id="auditHubWarn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></a>
     </div>
-    <button class="nav-heading" data-section="audit">
-      <svg class="nh-ico" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v6c0 5 3.8 8.6 9 10 5.2-1.4 9-5 9-10V6l-9-4z"/></svg>
-      <span class="nh-label">Audit</span>
-      <span class="nav-section-warn" id="sectionWarnAudit" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
-      <svg class="nh-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-    </button>
-    <div class="nav-section-items" data-section="audit">
+    <!-- The audit pages are opened from the Audit page's cards. Their menu items stay here, hidden,
+         because their alert icons are what colour the cards (and they keep links to each page working). -->
+    <div class="audit-nav-hidden" hidden>
       <a href="#" class="nav-item nav-sub" data-page="bidding">Bidding Strategies<span class="nav-warn" id="bidNavWarn" hidden title="CPA running below target on one or more campaigns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></a>
       <a href="#" class="nav-item nav-sub" data-page="cannibalization" data-pages="cannibalization negatives ngrams" id="navKwNeg">Keywords &amp; Negatives<span class="nav-warn red" id="kwnegNavWarn" hidden title="High-priority cannibalization: search terms where campaigns are competing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></a>
       <a href="#" class="nav-item nav-sub" data-page="adschedule">Ad Scheduling</a>
@@ -2157,6 +2178,14 @@
         </section>
       </section>
 
+      <!-- Audit page: one card per audit check, coloured by its alert -->
+      <section id="audithub" class="page">
+        <div class="rep-intro">
+          <h2 class="rep-intro-title">Audit</h2>
+          <p class="rep-intro-text">Health checks for the account in view. Red needs attention now, amber is worth a look, and green means no problems were found. Click a card to open the full check.</p>
+        </div>
+        <div class="ah-grid" id="auditHubGrid"></div>
+      </section>
       <!-- Ad Scheduling Page -->
       <section id="adschedule" class="page">
         <section id="schSignedOut" hidden>
@@ -4885,6 +4914,7 @@ function routeFromHash() {
   else if (page === "adschedule") initAdSchedule();
   else if (page === "ngrams") initNgrams();
   else if (page === "profile") initProfilePage();
+  else if (page === "audithub") renderAuditHub();
 }
 
 function initDashboard() {
@@ -6009,10 +6039,10 @@ const SIDEBAR_COLLAPSED_KEY = "sidebarCollapsed";
 })();
 
 // ---------- Collapsible nav sections ----------
-const NAV_SECTIONS = ["accounts", "geo", "campaigns", "audit", "tools"];
+const NAV_SECTIONS = ["accounts", "geo", "campaigns", "tools"];
 const NAV_OPEN_KEY = "navOpenSections";
 
-const NAV_SECTIONS_ALL = ["accounts", "geo", "campaigns", "audit", "tools"];
+const NAV_SECTIONS_ALL = ["accounts", "geo", "campaigns", "tools"];
 
 function loadNavSections() {
   try {
@@ -8240,9 +8270,10 @@ function setNavWarn(id, level) {
 function syncSectionWarnings() {
   // Map: sectionId -> array of child warning element IDs to check
   const SECTION_WARNS = {
-    audit:     ["auditNavWarn", "assetsNavWarn", "bidNavWarn", "kwnegNavWarn"],
+    accounts:  ["auditHubWarn"],
     tools:     ["bpNavWarn", "usNavWarn"],
   };
+  try { syncAuditHub(); } catch {} // may run before the Audit page's code has loaded
   Object.entries(SECTION_WARNS).forEach(([sec, ids]) => {
     const sectionEl = document.querySelector('.nav-section-warn[id="sectionWarn' + sec.charAt(0).toUpperCase() + sec.slice(1) + '"]');
     if (!sectionEl) return;
@@ -8264,6 +8295,71 @@ const NAV_TRIANGLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentCo
 const NAV_SMILEY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>';
 
 // Policy Issues nav: green smiley when every account is clean, red triangle when any flags exist.
+/* ---------- Audit page ----------
+   One card per audit check. A card's colour comes from the same alert as that page's menu icon:
+   red / amber when the icon shows, green when the check has run and found nothing. Pages without
+   an alert rule show no colour. */
+const AH_ICONS = {
+  bidding: '<path d="M12 20V10M18 20V4M6 20v-4"/>',
+  kwneg: '<path d="M4 7h16M4 12h10M4 17h7"/><path d="m15 15 5 5M20 15l-5 5"/>',
+  adschedule: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  adcopy: '<path d="M4 6h16M4 10h16M4 14h10"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
+  callouts: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  policy: '<path d="M12 2 3 6v6c0 5 3.8 8.6 9 10 5.2-1.4 9-5 9-10V6l-9-4z"/><path d="m9 12 2 2 4-4"/>',
+  assets: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  landingpages: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>',
+};
+const AUDIT_CARDS = [
+  { page: "bidding", icon: "bidding", title: "Bidding Strategies", desc: "Bid strategies and targets, and how each campaign is doing against its target.", warn: "bidNavWarn", ready: () => !!biddingState.loaded },
+  { page: "cannibalization", icon: "kwneg", title: "Keywords & Negatives", desc: "Search terms competing across campaigns, suggested negatives and n-grams.", warn: "kwnegNavWarn",
+    ready: () => GLOBAL_ACCOUNT !== "ALL" && !!cannWarnStore(cannWarnKey()), na: () => GLOBAL_ACCOUNT === "ALL" ? "Choose a single account to check" : "" },
+  { page: "adschedule", icon: "adschedule", title: "Ad Scheduling", desc: "Performance by day of the week and hour of the day." },
+  { page: "adcopy", icon: "adcopy", title: "Ad Copy", desc: "Your ads' headlines and descriptions, with their performance." },
+  { page: "callouts", icon: "callouts", title: "Callouts", desc: "Callout assets and how they perform." },
+  { page: "audit", icon: "policy", title: "Policy Issues", desc: "Disapproved or limited ads and assets, and account suspensions.", warn: "auditNavWarn",
+    ready: () => !document.getElementById("auditNavWarn").hidden },
+  { page: "assets", icon: "assets", title: "Assets", desc: "Sitelinks, images, callouts and snippets against recommended counts.", warn: "assetsNavWarn", ready: () => assetsState.loadedAccount != null },
+  { page: "landingpages", icon: "landingpages", title: "Landing Pages", desc: "The pages your ads send people to, with their performance." },
+];
+// { level: "red" | "amber" | "green" | "checking" | "none" | "na", text }
+function auditCardStatus(c) {
+  if (!c.warn) return { level: "none", text: "No automatic check" };
+  const na = c.na && c.na(); if (na) return { level: "na", text: na };
+  const el = document.getElementById(c.warn);
+  if (el && !el.hidden && el.classList.contains("nav-warn")) {
+    const red = el.classList.contains("red");
+    return { level: red ? "red" : "amber", text: el.title || (red ? "Needs attention" : "Worth a look") };
+  }
+  if (!signedIn) return { level: "na", text: "Sign in to run this check" };
+  if ((el && !el.hidden && el.classList.contains("nav-ok")) || (c.ready && c.ready())) return { level: "green", text: "No issues found" };
+  return { level: "checking", text: "Checking\u2026" };
+}
+function renderAuditHub() {
+  const grid = document.getElementById("auditHubGrid"); if (!grid) return;
+  grid.innerHTML = AUDIT_CARDS.map(c => {
+    const st = auditCardStatus(c);
+    const cls = ["red", "amber", "green"].includes(st.level) ? " " + st.level : "";
+    return '<button type="button" class="ah-card' + cls + '" data-page="' + c.page + '" aria-label="' + escapeHtml(c.title + ": " + st.text) + '">' +
+      '<div class="ah-top"><span class="ah-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + AH_ICONS[c.icon] + '</svg></span>' +
+      '<span class="ah-title">' + escapeHtml(c.title) + '</span></div>' +
+      '<div class="ah-desc">' + escapeHtml(c.desc) + '</div>' +
+      '<div class="ah-status' + (st.level === "none" || st.level === "na" ? " none" : st.level === "checking" ? " checking" : "") + '">' + escapeHtml(st.text) + '</div></button>';
+  }).join("");
+}
+// The Audit menu item shows the worst alert of its checks; the cards re-colour as checks finish.
+function syncAuditHub() {
+  let lvl = 0;
+  AUDIT_CARDS.forEach(c => { const st = auditCardStatus(c); if (st.level === "red") lvl = 2; else if (st.level === "amber" && lvl < 1) lvl = 1; });
+  const w = document.getElementById("auditHubWarn");
+  if (w) { w.hidden = lvl === 0; w.classList.toggle("red", lvl === 2); w.title = lvl === 2 ? "One or more audit checks need attention" : "One or more audit checks are worth a look"; }
+  if (SHOWN_PAGE === "audithub") renderAuditHub();
+}
+document.getElementById("auditHubGrid").addEventListener("click", e => {
+  const card = e.target.closest(".ah-card"); if (!card) return;
+  // Open it the way its menu item did (Keywords & Negatives reopens the tab used last).
+  const item = document.querySelector('.audit-nav-hidden .nav-item[data-page="' + card.dataset.page + '"]') || (card.dataset.page === "cannibalization" && document.getElementById("navKwNeg"));
+  if (item) item.click(); else location.hash = "#" + card.dataset.page;
+});
 function updateAuditNav(hasFlags) {
   const el = document.getElementById("auditNavWarn");
   if (!el) return;
