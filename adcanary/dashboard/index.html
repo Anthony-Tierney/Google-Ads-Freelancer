@@ -210,16 +210,6 @@
   /* A sub-menu inside a section (Accounts › Locations) */
   .nav-heading.nav-subheading { margin: 0; padding: 10px 14px 10px 39px; border-radius: 0; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; }
   .nav-subitems .nav-sub { padding-left: 50px; line-height: 1.35; }
-  /* A page that also has pages under it (Performance Overview): the name opens the page, the arrow opens the list. */
-  .nav-item.nav-top { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; padding: 10px 14px 10px 12px; border-left: 0; border-radius: 6px;
-    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-  .nav-item.nav-top:hover { color: var(--ink); }
-  .nav-item.nav-top .nh-ico { width: 16px; height: 16px; flex: none; stroke: currentColor; }
-  .nav-item.nav-top .nh-label { flex: 1; }
-  .nav-item.nav-top.active { color: var(--accent); background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); border-radius: 0 6px 6px 0; }
-  .nav-parent { position: relative; }
-  .nav-parent > .nav-item { padding-right: 40px; }
-  .nav-heading.nav-sub-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; margin: 0; padding: 0; justify-content: center; border-radius: 6px; }
   /* Suggested Negatives */
   .neg-summary { margin: 0 0 12px; font-size: 14px; color: var(--ink); }
   .neg-summary strong { font-variant-numeric: tabular-nums; }
@@ -1193,18 +1183,11 @@
       <svg class="nh-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
     </button>
     <div class="nav-section-items" data-section="accounts">
-      <div class="nav-parent">
-        <a href="#" class="nav-item nav-sub" data-page="reporting">Overview</a>
-        <button class="nav-heading nav-sub-toggle" data-section="perf" aria-label="Show or hide Overview pages">
-          <svg class="nh-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-        </button>
-      </div>
-      <div class="nav-section-items nav-subitems" data-section="perf">
-        <a href="#" class="nav-item nav-sub" data-page="adcopy">Ad Copy</a>
-        <a href="#" class="nav-item nav-sub" data-page="landingpages">Landing Pages</a>
-        <a href="#" class="nav-item nav-sub" data-page="callouts">Callouts</a>
-        <a href="#" class="nav-item nav-sub" data-page="adschedule">Ad Scheduling</a>
-      </div>
+      <a href="#" class="nav-item nav-sub" data-page="reporting">Overview</a>
+      <a href="#" class="nav-item nav-sub" data-page="adcopy">Ad Copy</a>
+      <a href="#" class="nav-item nav-sub" data-page="landingpages">Landing Pages</a>
+      <a href="#" class="nav-item nav-sub" data-page="callouts">Callouts</a>
+      <a href="#" class="nav-item nav-sub" data-page="adschedule">Ad Scheduling</a>
       <a href="#" class="nav-item nav-sub" data-page="structure">Structure</a>
       <button class="nav-heading nav-subheading" data-section="geo">
         <span class="nh-label">Locations</span>
@@ -6095,10 +6078,10 @@ const SIDEBAR_COLLAPSED_KEY = "sidebarCollapsed";
 })();
 
 // ---------- Collapsible nav sections ----------
-const NAV_SECTIONS = ["accounts", "perf", "geo", "campaigns", "tools"];
+const NAV_SECTIONS = ["accounts", "geo", "campaigns", "tools"];
 const NAV_OPEN_KEY = "navOpenSections";
 
-const NAV_SECTIONS_ALL = ["accounts", "perf", "geo", "campaigns", "tools"];
+const NAV_SECTIONS_ALL = ["accounts", "geo", "campaigns", "tools"];
 
 function loadNavSections() {
   try {
@@ -6107,7 +6090,6 @@ function loadNavSections() {
     if (stored === null) return new Set(NAV_SECTIONS_ALL);
     const open = new Set(JSON.parse(stored));
     if (!localStorage.getItem("navGeoAdded")) { localStorage.setItem("navGeoAdded", "1"); open.add("geo"); localStorage.setItem(NAV_OPEN_KEY, JSON.stringify([...open])); } // new sub-menu starts open
-    if (!localStorage.getItem("navPerfAdded")) { localStorage.setItem("navPerfAdded", "1"); open.add("perf"); localStorage.setItem(NAV_OPEN_KEY, JSON.stringify([...open])); }
     return open;
   } catch { return new Set(NAV_SECTIONS_ALL); }
 }
