@@ -266,6 +266,21 @@
   .rep-delta-prev { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .acc-cmp-dates { position: absolute; top: calc(100% + 5px); left: 2px; font-size: 10.5px; line-height: 1.2; color: var(--muted); white-space: nowrap; pointer-events: none; }
   path.geo-excl-shape { fill: url(#geoHatch) !important; }
+  /* Excluded locations: closed by default; when open, a short scrolling list */
+  .geo-excl-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 4px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); text-align: left; cursor: pointer; }
+  .geo-excl-head:hover { color: var(--ink); }
+  .geo-excl-head svg { width: 15px; height: 15px; flex: none; transition: transform .15s; }
+  .geo-excl-head.open svg { transform: rotate(90deg); }
+  .geo-excl-meta { font-weight: 400; font-size: 12.5px; color: var(--faint); }
+  .geo-excl-body { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+  .geo-excl-search { display: block; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--line); padding: 9px 12px; font: inherit; font-size: 13px; background: transparent; color: var(--ink); }
+  .geo-excl-search:focus { outline: none; background: var(--line-soft); }
+  .geo-excl-list { max-height: 280px; overflow-y: auto; }
+  .geo-excl-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; font-size: 13px; border-bottom: 1px solid var(--line-soft); }
+  .geo-excl-row:last-child { border-bottom: 0; }
+  .geo-excl-name { color: var(--ink); min-width: 0; }
+  .geo-excl-camps { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+  .geo-excl-empty { padding: 12px; font-size: 13px; color: var(--muted); }
   .rep-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 4px; }
   .rep-card { display: block; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; cursor: pointer; font: inherit; color: inherit; transition: border-color .12s, background .12s; }
   .rep-card:hover { border-color: var(--accent); }
@@ -3704,7 +3719,7 @@ function restoreUiPrefs() {
   apply("underspend", typeof underspendState !== "undefined" ? underspendState : null, ["sort", "pageSize", "columnWidths"]);
   apply("bidding", typeof biddingState !== "undefined" ? biddingState : null, ["sort", "pageSize", "columnWidths"]);
   apply("audit", typeof auditState !== "undefined" ? auditState : null, ["pageSize", "columnWidths"]);
-  apply("geocoverage", typeof geoState !== "undefined" ? geoState : null, ["sort", "columnWidths", "sideWidth", "heatmap"]);
+  apply("geocoverage", typeof geoState !== "undefined" ? geoState : null, ["sort", "columnWidths", "sideWidth", "heatmap", "exclOpen"]);
 }
 
 // Shared date range across every page (any category). Chosen on one page, it applies
@@ -12055,9 +12070,36 @@ function renderGeoCoverage() {
   const exEl = document.getElementById("geoExcluded");
   if (excluded.length) {
     exEl.hidden = false;
-    const sortedX = [...excluded].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-    exEl.innerHTML = '<h4 style="color:var(--muted)">Excluded locations (' + excluded.length + ")</h4>" +
-      sortedX.map(l => '<div class="geo-name-row"><span>' + escapeHtml(l.name || ("Location " + l.geoTargetId)) + "</span></div>").join("");
+    // One line per place (the same place excluded in several campaigns is listed once, with its campaigns).
+    const byPlace = new Map();
+    excluded.forEach(l => {
+      const name = l.name || ("Location " + l.geoTargetId), k = l.geoTargetId || name;
+      if (!byPlace.has(k)) byPlace.set(k, { name, camps: new Set() });
+      if (l.campaign) byPlace.get(k).camps.add(l.campaign);
+    });
+    const places = [...byPlace.values()].sort((a, b) => a.name.localeCompare(b.name));
+    const campCount = new Set(excluded.map(l => l.campaign).filter(Boolean)).size;
+    const open = !!geoState.exclOpen, q = (geoState.exclQuery || "").trim().toLowerCase();
+    const listHtml = query => {
+      const lq = (query || "").trim().toLowerCase();
+      const shown = lq ? places.filter(p => p.name.toLowerCase().includes(lq) || [...p.camps].some(c => c.toLowerCase().includes(lq))) : places;
+      return shown.length ? shown.map(p => {
+        const camps = [...p.camps].sort();
+        return '<div class="geo-excl-row"><span class="geo-excl-name">' + escapeHtml(p.name) + '</span><span class="geo-excl-camps" title="' + escapeHtml(camps.join("\n")) + '">' +
+          (camps.length === 1 ? escapeHtml(camps[0]) : camps.length + " campaigns") + "</span></div>";
+      }).join("") : '<div class="geo-excl-empty">No excluded locations match.</div>';
+    };
+    exEl.innerHTML =
+      '<button type="button" class="geo-excl-head' + (open ? " open" : "") + '" aria-expanded="' + open + '">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>' +
+        "Excluded locations (" + fmtInt(places.length) + ")" +
+        '<span class="geo-excl-meta">' + (campCount ? "across " + campCount + (campCount === 1 ? " campaign" : " campaigns") : "") + "</span></button>" +
+      (open ? '<div class="geo-excl-body">' +
+        (places.length > 8 ? '<input type="search" class="geo-excl-search" id="geoExclSearch" placeholder="Search excluded locations or campaigns" value="' + escapeHtml(geoState.exclQuery || "") + '">' : "") +
+        '<div class="geo-excl-list" id="geoExclList">' + listHtml(q) + "</div></div>" : "");
+    exEl.querySelector(".geo-excl-head").onclick = () => { geoState.exclOpen = !geoState.exclOpen; uiSave("geocoverage", { exclOpen: geoState.exclOpen }); renderGeoCoverage(); };
+    const sb = document.getElementById("geoExclSearch");
+    if (sb) sb.oninput = () => { geoState.exclQuery = sb.value; document.getElementById("geoExclList").innerHTML = listHtml(sb.value); };
   } else exEl.hidden = true;
 
   // ----- right map -----
