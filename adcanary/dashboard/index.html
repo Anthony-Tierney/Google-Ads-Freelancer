@@ -287,7 +287,30 @@
   .rep-camp-list { max-height: 260px; overflow-y: auto; }
   .rep-camp-list .check-row label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rep-camp-st { margin-left: auto; font-size: 11px; color: var(--faint); padding-left: 8px; flex: none; }
-  .rep-cards-pop { width: 280px; padding: 6px 0; max-height: 420px; }
+  .rep-cards-pop { width: 300px; padding: 0; max-height: none; display: flex; flex-direction: column; }
+  .rep-cards-pop .rc-body { max-height: 400px; overflow-y: auto; padding-bottom: 4px; }
+  .rep-cards-pop .rc-head { display: flex; justify-content: space-between; padding: 11px 16px 8px; font-size: 12px; font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--line); }
+  .rep-cards-pop .rc-head span { color: var(--faint); font-weight: 500; }
+  .rep-cards-pop .rc-add-head { border-top: 1px solid var(--line); margin-top: 4px; }
+  .rc-list { list-style: none; margin: 0; padding: 4px 0; }
+  .rc-item, .rc-ghost { display: flex; align-items: center; gap: 12px; padding: 0 10px 0 8px; height: 42px; font-size: 13.5px; color: var(--ink); background: var(--panel); }
+  .rc-grip { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
+  .rc-grip:hover, .rc-grip:focus-visible { background: var(--line-soft); color: var(--ink); outline: none; }
+  .rc-grip svg { width: 20px; height: 20px; }
+  .rc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rc-remove { display: grid; place-items: center; width: 30px; height: 30px; border: 0; background: none; border-radius: 50%; color: var(--muted); cursor: pointer; flex: none; padding: 0; }
+  .rc-remove:hover { background: var(--line-soft); color: var(--ink); }
+  .rc-remove:disabled { opacity: .35; cursor: not-allowed; background: none; }
+  .rc-remove svg { width: 21px; height: 21px; }
+  .rc-placeholder { background: var(--line-soft); }
+  .rc-placeholder > * { visibility: hidden; }
+  .rc-ghost { position: fixed; z-index: 9999; pointer-events: none; box-shadow: 0 8px 24px rgba(15,23,42,.18); border-radius: 8px; cursor: grabbing; }
+  .rc-ghost .rc-grip { cursor: grabbing; }
+  .rc-add { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 16px; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--ink); text-align: left; cursor: pointer; }
+  .rc-add:hover { background: var(--line-soft); }
+  .rc-plus { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--muted); color: var(--muted); font-size: 13px; line-height: 1; font-weight: 600; flex: none; }
+  .rc-add:hover .rc-plus { border-color: var(--accent); color: var(--accent); }
+  .rc-mini svg { width: 14px; height: 14px; vertical-align: -3px; }
   .rep-cards-pop .grp { padding: 8px 14px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); }
   .rep-cards-pop label { display: flex; align-items: center; gap: 9px; padding: 6px 14px; font-size: 13.5px; cursor: pointer; }
   .rep-cards-pop label:hover { background: var(--line-soft); }
@@ -5124,14 +5147,78 @@ function applyRepCampFilter(names) {
   syncRepTools();
   loadReporting();
 }
+const REP_GRIP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 9.5h14M5 14.5h14"/></svg>';
+const REP_REMOVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.8 8.8l6.4 6.4M15.2 8.8l-6.4 6.4"/></svg>';
 function renderRepCardsPop() {
   const pop = document.getElementById("repCardsPop");
-  const groups = [["Default", REP_METRICS.filter(m => !m.group)], ...["Value", "Conversions", "Traffic", "Competitive"].map(g => [g, REP_METRICS.filter(m => m.group === g)])];
-  pop.innerHTML = groups.map(([g, ms]) => '<div class="grp">' + g + "</div>" + ms.map(m => '<label><input type="checkbox" data-card="' + m.key + '"' + (repCards.has(m.key) ? " checked" : "") + " />" + escapeHtml(m.label) + "</label>").join("")).join("") +
-    '<div class="foot"><button type="button" class="prof-link" id="repCardsDefault">Reset to default</button><span>' + repCards.size + " shown</span></div>";
+  const keepScroll = (pop.querySelector(".rc-body") || {}).scrollTop || 0;
+  const shown = repShownMetrics(), one = shown.length === 1;
+  const hidden = REP_METRICS.filter(m => !repCards.has(m.key));
+  const groups = ["Default", "Value", "Conversions", "Traffic", "Competitive"].map(g => [g, hidden.filter(m => (m.group || "Default") === g)]).filter(([, ms]) => ms.length);
+  pop.innerHTML = '<div class="rc-head">Shown cards <span>' + shown.length + '</span></div>' +
+    '<div class="rc-body"><ul class="rc-list" id="repCardsOrder" aria-label="Shown cards, drag to reorder">' + shown.map(m =>
+      '<li class="rc-item" data-card="' + m.key + '">' +
+        '<span class="rc-grip" tabindex="0" role="button" aria-label="Move ' + escapeHtml(m.label) + ' (use arrow keys)" title="Drag to reorder">' + REP_GRIP + '</span>' +
+        '<span class="rc-name">' + escapeHtml(m.label) + '</span>' +
+        '<button type="button" class="rc-remove" data-remove="' + m.key + '"' + (one ? ' disabled title="Keep at least one card"' : ' title="Remove ' + escapeHtml(m.label) + '"') + ' aria-label="Remove ' + escapeHtml(m.label) + '">' + REP_REMOVE + '</button></li>').join("") + '</ul>' +
+    (groups.length ? '<div class="rc-head rc-add-head">Add cards</div>' + groups.map(([g, ms]) => '<div class="grp">' + g + '</div>' + ms.map(m =>
+      '<button type="button" class="rc-add" data-add="' + m.key + '"><span class="rc-plus">+</span>' + escapeHtml(m.label) + '</button>').join("")).join("") : "") +
+    '</div><div class="foot"><button type="button" class="prof-link" id="repCardsDefault">Reset to default</button><span>Drag <span class="rc-mini">' + REP_GRIP + '</span> to reorder</span></div>';
+  fitRepCardsPop();
+  pop.querySelector(".rc-body").scrollTop = keepScroll;
+}
+// keep the whole menu (and its Reset link) on screen, however tall the window
+function fitRepCardsPop() {
+  const pop = document.getElementById("repCardsPop"), body = pop.querySelector(".rc-body");
+  if (!body || pop.hidden) return;
+  const foot = pop.querySelector(".foot"), room = innerHeight - body.getBoundingClientRect().top - (foot ? foot.offsetHeight : 0) - 16;
+  body.style.maxHeight = Math.max(180, Math.min(400, room)) + "px";
+}
+/* Drag to reorder (mouse and touch). The cards behind the menu follow live; the order is saved on drop. */
+function wireRepCardDrag(pop) {
+  let drag = null;
+  const liveOrder = () => [...pop.querySelectorAll("#repCardsOrder .rc-item")].map(li => li.dataset.card);
+  const preview = () => { repCards = new Set(liveOrder()); if (repSeries) renderReportingCards(); };
+  pop.addEventListener("pointerdown", e => {
+    const grip = e.target.closest(".rc-grip"); if (!grip || e.button > 0) return;
+    e.preventDefault();
+    const li = grip.closest(".rc-item"), list = li.parentElement, r = li.getBoundingClientRect();
+    const ghost = li.cloneNode(true); ghost.classList.add("rc-ghost");
+    Object.assign(ghost.style, { width: r.width + "px", left: r.left + "px", top: r.top + "px" });
+    document.body.appendChild(ghost);
+    li.classList.add("rc-placeholder");
+    drag = { li, list, ghost, dy: e.clientY - r.top, id: e.pointerId, body: pop.querySelector(".rc-body"), before: liveOrder().join() };
+    grip.setPointerCapture(e.pointerId);
+  });
+  pop.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.ghost.style.top = (e.clientY - drag.dy) + "px";
+    // scroll the list when dragging near its edges
+    const br = drag.body.getBoundingClientRect();
+    if (e.clientY < br.top + 28) drag.body.scrollTop -= 8; else if (e.clientY > br.bottom - 28) drag.body.scrollTop += 8;
+    const others = [...drag.list.children].filter(x => x !== drag.li);
+    const next = others.find(x => { const rr = x.getBoundingClientRect(); return e.clientY < rr.top + rr.height / 2; });
+    if (next ? drag.li.nextElementSibling !== next : drag.list.lastElementChild !== drag.li) { drag.list.insertBefore(drag.li, next || null); preview(); }
+  });
+  const end = e => {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    drag.ghost.remove(); drag.li.classList.remove("rc-placeholder");
+    const changed = liveOrder().join() !== drag.before; drag = null;
+    if (changed) setRepCards(liveOrder());
+  };
+  pop.addEventListener("pointerup", end); pop.addEventListener("pointercancel", end);
+  // keyboard: arrow keys on a grip move that card
+  pop.addEventListener("keydown", e => {
+    const grip = e.target.closest(".rc-grip"); if (!grip || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    const order = liveOrder(), k = grip.closest(".rc-item").dataset.card, i = order.indexOf(k), j = i + (e.key === "ArrowUp" ? -1 : 1);
+    if (j < 0 || j >= order.length) return;
+    order.splice(i, 1); order.splice(j, 0, k); setRepCards(order);
+    const g = pop.querySelector('.rc-item[data-card="' + k + '"] .rc-grip'); if (g) g.focus();
+  });
 }
 function setRepCards(keys) {
-  repCards = new Set(REP_METRICS.map(m => m.key).filter(k => keys.has(k)));
+  repCards = new Set([...keys].filter(k => REP_METRICS.some(m => m.key === k))); // keeps the order given
   uiSave("reporting", { cards: [...repCards] });
   // a hidden card can't stay selected on the graph
   if (repSelectedMetric && !repCards.has(repSelectedMetric)) { repSelectedMetric = repSecondMetric && repCards.has(repSecondMetric) ? repSecondMetric : null; repSecondMetric = null; }
@@ -5150,15 +5237,16 @@ function setRepCards(keys) {
   document.getElementById("repCampApply").addEventListener("click", () => applyRepCampFilter([...document.querySelectorAll("#repCampList input:checked")].map(i => i.value)));
   document.getElementById("repCampReset").addEventListener("click", () => applyRepCampFilter([]));
   const cb = document.getElementById("repCardsBtn"), cp = document.getElementById("repCardsPop");
-  cb.addEventListener("click", e => { e.stopPropagation(); const open = cp.hidden; closeAllMenus(); if (open) { renderRepCardsPop(); cp.hidden = false; } });
+  cb.addEventListener("click", e => { e.stopPropagation(); const open = cp.hidden; closeAllMenus(); if (open) { cp.hidden = false; renderRepCardsPop(); } });
+  addEventListener("resize", fitRepCardsPop);
   cp.addEventListener("click", e => {
     e.stopPropagation();
-    if (e.target.id === "repCardsDefault") { setRepCards(new Set(REP_DEFAULT_CARDS)); return; }
-    const box = e.target.closest("input[data-card]"); if (!box) return;
-    const keys = new Set(repCards); box.checked ? keys.add(box.dataset.card) : keys.delete(box.dataset.card);
-    if (!keys.size) { box.checked = true; showToast("Keep at least one card."); return; }
-    setRepCards(keys);
+    if (e.target.id === "repCardsDefault") { setRepCards(REP_DEFAULT_CARDS); return; }
+    const rm = e.target.closest("[data-remove]"), add = e.target.closest("[data-add]");
+    if (rm && !rm.disabled && repCards.size > 1) setRepCards([...repCards].filter(k => k !== rm.dataset.remove));
+    else if (add) setRepCards([...repCards, add.dataset.add]); // new cards go to the end, like Google Ads
   });
+  wireRepCardDrag(cp);
   setTimeout(syncRepTools, 0); // after the card list below is set up
 })();
 function initReporting() {
@@ -5264,7 +5352,7 @@ const REP_METRICS = [
 const REP_DEFAULT_CARDS = ["clicks", "avgcpc", "cost", "ctr", "impressions", "conversions", "cpa", "convrate", "impshare", "clickshare"];
 let repCards = new Set(REP_DEFAULT_CARDS);
 try { const c = (uiGet("reporting") || {}).cards; if (Array.isArray(c) && c.length) repCards = new Set(c.filter(k => REP_METRICS.some(m => m.key === k))); } catch {}
-const repShownMetrics = () => REP_METRICS.filter(m => repCards.has(m.key));
+const repShownMetrics = () => [...repCards].map(k => REP_METRICS.find(m => m.key === k)).filter(Boolean);
 // Money metrics and impressions show short (£10.4k, 40.6k) on the cards and graph; hovering shows
 // the full figure (£10,389.47, 40,567).
 const repShow = (m, v) => m.money ? fmtCurrencyShort(v, m.fmt) : m.compact ? fmtCountShort(v) : m.fmt(v);
