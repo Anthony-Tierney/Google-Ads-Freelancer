@@ -521,10 +521,10 @@
   .nav-section-warn.red { color: #dc2626; }
   .nav-section-warn svg { width: 13px; height: 13px; }
   
-  .main-content { flex: 1; display: flex; flex-direction: column; }
+  .main-content { flex: 1; display: flex; flex-direction: column; min-width: 0; } /* min-width 0: wide tables scroll inside the page instead of widening it */
 
   .topbar {
-    display: flex; align-items: flex-end; gap: 12px;
+    display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; row-gap: 26px; /* room for "Last fetched" under Refresh when the row wraps */
     padding: 14px 22px 24px;
     background: var(--panel);
     border-bottom: 1px solid var(--line);
@@ -710,7 +710,7 @@
   .logout-btn:hover { color: var(--ink); border-color: var(--faint); background: var(--bg); }
   .logout-btn svg { width: 15px; height: 15px; }
 
-  main { max-width: 1180px; margin: 0 auto; padding: 22px; flex: 1; }
+  main { max-width: 1180px; width: 100%; min-width: 0; box-sizing: border-box; margin: 0 auto; padding: 22px; flex: 1; }
   /* Keywords & Negatives tabs: keep the same width on both tabs, even when one is empty. */
   main:has(#cannibalization.active), main:has(#negatives.active), main:has(#ngrams.active), main:has(#adschedule.active), main:has(#profile.active) { width: 100%; }
 
@@ -752,7 +752,7 @@
   }
 
   .grow { flex: 1; }
-  .toolset { display: flex; align-items: flex-end; gap: 8px; margin-left: auto; }
+  .toolset { display: flex; align-items: flex-end; gap: 8px; margin-left: auto; flex-wrap: wrap; }
   .toolset [id$="ExportGroup"] { order: 99; }
   /* Filters sits on the left of its row (icon only); everything else stays on the right. */
   .filters-lead { order: -1; margin-right: auto; }
@@ -3520,14 +3520,18 @@ function restoreDataCache() {
     ACCOUNTS = blob.accounts;
     ACCOUNT_LOGOS = blob.logos || {};
     logosLoaded = !!blob.logosLoaded;
-    if (blob.campaigns) { state.campaigns = blob.campaigns.data || []; state.loadedAccount = blob.campaigns.loadedAccount; }
-    if (blob.acc) { accState.rows = blob.acc.rows || []; accState.loaded = !!blob.acc.loaded; if (blob.acc.dateRange) accState.dateRange = blob.acc.dateRange; }
-    if (blob.bp) { bpState.rows = blob.bp.rows || []; bpState.loaded = !!blob.bp.loaded; if (blob.bp.budgets) bpState.budgets = blob.bp.budgets; }
-    if (blob.audit) { auditState.rows = blob.audit.rows || []; auditState.loaded = !!blob.audit.loaded; }
-    if (blob.assets) { assetsState.rows = blob.assets.rows || []; assetsState.account = blob.assets.account || ""; assetsState.loadedAccount = blob.assets.loadedAccount; }
-    if (blob.lp) { lpState.rows = blob.lp.rows || []; lpState.account = blob.lp.account || ""; lpState.loadedAccount = blob.lp.loadedAccount; }
-    if (blob.underspend) { underspendState.rows = blob.underspend.rows || []; underspendState.loaded = !!blob.underspend.loaded; }
-    if (blob.bidding) { biddingState.rows = blob.bidding.rows || []; biddingState.loaded = !!blob.bidding.loaded; }
+    // A load that was still running when the cache was written has its "loaded" flag set but no rows
+    // (or rows still marked loading). Those aren't restored as loaded, so the page fetches them again
+    // instead of showing an empty table until Refresh is pressed.
+    const has = x => Array.isArray(x) && x.length > 0;
+    if (blob.campaigns) { state.campaigns = blob.campaigns.data || []; state.loadedAccount = has(state.campaigns) ? blob.campaigns.loadedAccount : null; }
+    if (blob.acc) { accState.rows = blob.acc.rows || []; accState.loaded = !!blob.acc.loaded && has(accState.rows); if (blob.acc.dateRange) accState.dateRange = blob.acc.dateRange; }
+    if (blob.bp) { bpState.rows = blob.bp.rows || []; bpState.loaded = !!blob.bp.loaded && has(bpState.rows); if (blob.bp.budgets) bpState.budgets = blob.bp.budgets; }
+    if (blob.audit) { const r = blob.audit.rows || []; const done = has(r) && !r.some(x => x.loading || x.error); /* a reload mid-check leaves rows loading or failed */ auditState.rows = done ? r : []; auditState.loaded = !!blob.audit.loaded && done; }
+    if (blob.assets) { assetsState.rows = blob.assets.rows || []; assetsState.account = blob.assets.account || ""; assetsState.loadedAccount = has(assetsState.rows) ? blob.assets.loadedAccount : null; }
+    if (blob.lp) { lpState.rows = blob.lp.rows || []; lpState.account = blob.lp.account || ""; lpState.loadedAccount = has(lpState.rows) ? blob.lp.loadedAccount : null; }
+    if (blob.underspend) { underspendState.rows = blob.underspend.rows || []; underspendState.loaded = !!blob.underspend.loaded && has(underspendState.rows); }
+    if (blob.bidding) { biddingState.rows = blob.bidding.rows || []; biddingState.loaded = !!blob.bidding.loaded && has(biddingState.rows); }
     if (blob.refreshTimes) { for (const k in blob.refreshTimes) { if (blob.refreshTimes[k]) pageRefreshTimes[k] = new Date(blob.refreshTimes[k]); } }
     return true;
   } catch { return false; }
@@ -6216,6 +6220,13 @@ async function init() {
         if (auditState.rows.length && !auditState.rows.some(r => r.loading)) {
           updateAuditNav(auditLevel());
         }
+        // Background checks that hadn't finished before the reload: run them again.
+        { const pg = currentHashPage();
+          if (!auditState.loaded && pg !== "audit") loadAudit(false);
+          if (assetsState.loadedAccount !== GLOBAL_ACCOUNT && pg !== "assets") loadAssets(GLOBAL_ACCOUNT);
+          if (!biddingState.loaded && pg !== "bidding") loadBidding(false);
+          if (!bpState.loaded && pg !== "budgetpacing") loadBudgetPacing(false);
+          if (!underspendState.loaded && pg !== "budgeting") loadUnderspend(false); }
         if (!logosLoaded) loadLogos();
         return;
       }
@@ -9276,7 +9287,8 @@ function renderLpColsPop() {
     renderLandingPagesTable();
   });
 }
-function syncLpColsCount() { document.getElementById("lpColsCount").textContent = lpColumns(lpState.viewLevel).filter(c => c.key !== "account" && (c.always || lpState.visible.has(c.key))).length; }
+// Like the other pages, the badge counts the optional columns switched on (not the fixed ones).
+function syncLpColsCount() { document.getElementById("lpColsCount").textContent = lpColumns(lpState.viewLevel).filter(c => !c.locked && c.key !== "account" && lpState.visible.has(c.key)).length; }
 
 function renderLpViewPop() {
   const pop = document.getElementById("lpViewPop");
@@ -10902,15 +10914,18 @@ function renderLocLevelPop() {
     locState.level = row.dataset.loclevel;
     document.getElementById("locLevelLabel").textContent = locLevel()[1];
     uiSave("locations", { level: locState.level });
+    syncLocColsCount();
     locState.selected = null;
     loadLocations();
   }));
 }
+// Count only the optional columns actually showing (share columns only show at Country level).
+function syncLocColsCount() { const country = locState.level === "country"; document.getElementById("locColsCount").textContent = LOC_COLUMNS.filter(c => !c.locked && locState.visible.has(c.key) && (!c.countryOnly || country)).length; }
 function renderLocColsPop() {
   renderGroupedCols("locColsPop", LOC_COLUMNS.filter(c => !c.locked), ["Metrics", "Competitive (Country level)"], locState.visible, locState.openColGroups, key => {
     locState.visible.has(key) ? locState.visible.delete(key) : locState.visible.add(key);
     setColVisible("locations", locState.visible);
-    document.getElementById("locColsCount").textContent = locState.visible.size;
+    syncLocColsCount();
     renderLocColsPop(); renderLocations();
   });
 }
@@ -10978,7 +10993,7 @@ function initLocations() {
     wirePop("locLevelBtn", "locLevelPop", renderLocLevelPop);
     document.getElementById("locLevelLabel").textContent = locLevel()[1];
     document.querySelectorAll("#locExportPop [data-locfmt]").forEach(b => b.addEventListener("click", () => { document.getElementById("locExportPop").hidden = true; exportLocations(b.dataset.locfmt); }));
-    document.getElementById("locColsCount").textContent = locState.visible.size;
+    syncLocColsCount();
     const hb = document.getElementById("locHeatmapBtn");
     const syncHb = () => { hb.classList.toggle("toggled", locState.heatmap); hb.setAttribute("aria-pressed", locState.heatmap ? "true" : "false"); };
     hb.addEventListener("click", e => { e.stopPropagation(); locState.heatmap = !locState.heatmap; syncHb(); uiSave("locations", { heatmap: locState.heatmap }); renderLocations(); });
