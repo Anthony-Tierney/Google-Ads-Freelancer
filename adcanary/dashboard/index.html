@@ -264,6 +264,7 @@
   .acc-cmp-dates { position: absolute; top: calc(100% + 5px); left: 2px; font-size: 10.5px; line-height: 1.2; color: var(--muted); white-space: nowrap; pointer-events: none; }
   path.geo-excl-shape { fill: url(#geoHatch) !important; }
   /* Excluded locations: closed by default; when open, a short scrolling list */
+  .lp-allag { color: var(--muted); font-style: italic; }
   .lp-used { color: var(--muted); font-size: 13px; cursor: default; border-bottom: 1px dotted var(--faint); }
   .geo-excl-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 4px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); text-align: left; cursor: pointer; }
   .geo-excl-head:hover { color: var(--ink); }
@@ -9116,7 +9117,8 @@ function lpColumns(level) {
       const cols = [];
       if (lpState.account === "ALL") cols.push({ key: "account", label: "Account", align: "txt", width: 170, always: true, sort: r => r.accountName || "", cell: r => logoHtml(r.accountId, r.accountName) + escapeHtml(r.accountName || "") });
       if (level === "campaign" || level === "adgroup") cols.push({ key: "name", label: "Campaign", align: "txt", width: 200, group: "Columns", cls: "name", locked: true, cell: r => escapeHtml(r.name) });
-      if (level === "adgroup") cols.push({ key: "adGroup", label: "Ad Group", align: "txt", width: 180, group: "Columns", locked: true, cell: r => escapeHtml(r.adGroup || "—") });
+      if (level === "adgroup") cols.push({ key: "adGroup", label: "Ad Group", align: "txt", width: 180, group: "Columns", locked: true, sort: r => r.adGroup || "\uffff",
+        cell: r => r.adGroup ? escapeHtml(r.adGroup) : '<span class="lp-allag">' + escapeHtml(lpNoAdGroupText(r)) + "</span>" });
       const srcTag = src => '<span class="src-tag src-' + (src || "").toLowerCase().replace(/[^a-z]/g, "") + '">' + escapeHtml(src || "") + "</span>";
       cols.push(
         { key: "source", label: "Source", align: "txt", width: 110, group: "Columns", locked: true, sort: r => (r.sources || [r.source]).join(","),
@@ -9145,6 +9147,8 @@ function lpColumns(level) {
       cols.forEach(c => { if (c.locked) c.always = true; });
       return cols;
 }
+// Rows with no ad group are sitelinks / promotions / prices added to a whole campaign or the whole account.
+function lpNoAdGroupText(r) { return r.name === "All Campaigns" ? "All ad groups (account-level)" : "All ad groups (campaign-level)"; }
 function renderLandingPagesTable() {
   const level = lpState.viewLevel;
   renderDataTable({
@@ -12204,7 +12208,7 @@ function exportLandingPages(fmt) {
   const header = cols.map(c => c.label);
   const data = rows.map(r => cols.map(c => {
     if (c.key === "account") return r.accountName || "";
-    if (c.key === "adGroup") return r.adGroup || "—";
+    if (c.key === "adGroup") return r.adGroup || lpNoAdGroupText(r);
     if (c.key === "ctr" || c.key === "convRate") return fmtPct(r[c.key] || 0);
     if (c.key === "clicks") return r.clicks || 0;
     if (c.key === "finalUrl" && r.urls) return [...r.urls].sort().join("; ");
