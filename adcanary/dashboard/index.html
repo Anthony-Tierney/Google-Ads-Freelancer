@@ -1133,9 +1133,6 @@
   [hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } * { transition: none !important; } }
   @media (max-width: 640px) {
-    body { flex-direction: column; }
-    .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--line); flex-direction: row; padding: 8px; position: static; height: auto; overflow: visible; }
-    .nav-item { padding: 8px 12px; flex: 1; }
     main { padding: 14px; }
     select { min-width: 0; width: 100%; }
     .calendar-inputs { grid-template-columns: 1fr; }
@@ -1173,6 +1170,39 @@
   .geo-names h4 { margin: 0 0 8px; font-size: 13px; color: var(--ink); }
   .geo-name-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; margin-bottom: 6px; font-size: 13px; }
   .geo-name-row .clk { color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* ---------- Phones: the menu slides in from the left; the top bar stacks ---------- */
+  .mnav-bar, .mnav-backdrop { display: none; }
+  @media (max-width: 760px) {
+    body { display: block; }
+    .sidebar { position: fixed; left: 0; top: 0; bottom: 0; height: 100%; width: 280px; max-width: 85vw; z-index: 1500;
+      transform: translateX(-100%); transition: transform .22s ease; box-shadow: none; }
+    body.mnav-open .sidebar { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.25); }
+    body.mnav-open { overflow: hidden; }
+    .sidebar-collapse-btn { display: none; }
+    .mnav-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 1400; background: rgba(15,23,42,.45); }
+    .mnav-bar { display: flex; align-items: center; gap: 10px; width: 100%; order: -1; margin-bottom: -4px; }
+    .mnav-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; margin-left: -6px; border: 0; border-radius: 9px; background: none; color: var(--ink); cursor: pointer; }
+    .mnav-btn:hover, .mnav-btn:focus-visible { background: var(--line-soft); outline: none; }
+    .mnav-btn svg { width: 22px; height: 22px; }
+    .mnav-brand { font-weight: 650; font-size: 16px; letter-spacing: -.01em; }
+    .mnav-brand b { color: var(--accent); font-weight: 650; }
+    .topbar { padding: 10px 14px 26px; gap: 10px; row-gap: 12px; }
+    #globalAccountWrap { width: 100%; flex-direction: column; align-items: stretch; gap: 10px; }
+    #globalAccountWrap > div { width: 100%; align-items: stretch; }
+    #globalAccountWrap .camp-picker-btn, .acct-picker .camp-picker-btn { width: 100%; min-width: 0; max-width: none; }
+    #globalAccountWrap .camp-picker { width: 100%; }
+    #topbarRefreshWrap .last-refresh { left: auto; right: 0; }
+    .topbar .right { order: 2; flex: 1 1 0; min-width: 0; margin-left: 0; }
+    .topbar-date { width: 100%; }
+    .top-date-btn { width: 100%; min-width: 0; }
+    .top-cmp-text { right: auto; left: 2px; }
+    #topbarRefreshWrap { order: 3; }
+    .controls-row { gap: 8px; }
+    .toolset { margin-left: 0; }
+    .rep-intro-title { font-size: 19px; }
+    /* Drop-down menus on the page toolbars span the screen just under their button */
+    main .filters > .pop { position: fixed; top: auto; left: 14px; right: 14px; width: auto; max-width: none; margin-top: 6px; max-height: 70vh; }
+  }
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
@@ -1185,6 +1215,7 @@
       <line x1="0" y1="0" x2="0" y2="7" stroke="#dc2626" stroke-width="1.4" stroke-opacity="0.55"/>
     </pattern>
   </defs></svg>
+  <div class="mnav-backdrop" id="mnavBackdrop" hidden></div>
   <aside class="sidebar" id="sidebar">
     <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" title="Collapse sidebar">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
@@ -1273,6 +1304,12 @@
 
   <div class="main-content">
     <header class="topbar">
+      <div class="mnav-bar">
+        <button type="button" class="mnav-btn" id="mnavBtn" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <span class="mnav-brand">Ad<b>Canary</b></span>
+      </div>
       <div class="controls-row account topbar-account" id="globalAccountWrap" hidden>
         <div>
           <label class="field-label" for="acctPickerBtn">Account</label>
@@ -6103,6 +6140,29 @@ function onGlobalAccountChange(val) {
   }
 }
 
+// ---------- Phone menu ----------
+// Under 760px the sidebar is hidden off the left edge; the ☰ button slides it in over the page.
+(function wirePhoneMenu() {
+  const btn = document.getElementById("mnavBtn"), back = document.getElementById("mnavBackdrop"), side = document.getElementById("sidebar");
+  const mq = window.matchMedia("(max-width: 760px)");
+  const setOpen = open => {
+    document.body.classList.toggle("mnav-open", open);
+    back.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    btn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    if (open) { const f = side.querySelector(".nav-item.active") || side.querySelector(".nav-item, .nav-heading"); if (f) f.focus({ preventScroll: true }); }
+  };
+  // The desktop "collapsed" sidebar doesn't apply on phones (the full menu slides in instead).
+  const sync = () => { if (mq.matches) { side.classList.remove("collapsed"); } else { setOpen(false); if (localStorage.getItem("sidebarCollapsed") === "1") side.classList.add("collapsed"); } };
+  btn.addEventListener("click", () => setOpen(!document.body.classList.contains("mnav-open")));
+  back.addEventListener("click", () => setOpen(false));
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("mnav-open")) { setOpen(false); btn.focus(); } });
+  // Picking a page closes the menu (opening or closing a section doesn't).
+  side.addEventListener("click", e => { if (mq.matches && e.target.closest(".nav-item[data-page], .nav-user-item")) setTimeout(() => setOpen(false), 0); });
+  (mq.addEventListener ? mq.addEventListener("change", sync) : mq.addListener(sync));
+  setTimeout(sync, 0); // after the desktop collapse setting has been applied
+})();
+
 // ---------- Sidebar collapse ----------
 const SIDEBAR_COLLAPSED_KEY = "sidebarCollapsed";
 (function initSidebarCollapse() {
@@ -7082,7 +7142,7 @@ function renderGroupedCols(popId, columns, groupOrder, visibleSet, openGroups, o
     html += '<div class="group-header" data-grp="' + id + '"><span class="toggle">' + (open ? "−" : "+") + "</span>" + group + "</div>" +
       '<div class="group-items" id="' + id + '" ' + (open ? "" : "hidden") + ">";
     cols.forEach(c => {
-      const on = visibleSet.has(c.key);
+      const on = c.locked || visibleSet.has(c.key); // pinned columns are always shown
       html += '<button class="pop-row ' + (c.locked ? "locked" : "") + '" data-key="' + c.key + '" ' + (c.locked ? "disabled" : "") + ">" +
         '<span class="check ' + (on ? "on" : "") + '">' + (on ? '<svg viewBox="0 0 16 16" fill="none"><path d="M3 8l3.5 3.5L13 5"/></svg>' : "") + "</span>" +
         c.label + (c.locked ? '<span class="active-dot" style="margin-left:auto;font-size:11px;color:var(--faint)">pinned</span>' : "") + "</button>";
