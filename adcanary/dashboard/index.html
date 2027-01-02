@@ -280,6 +280,18 @@
   .geo-excl-name { color: var(--ink); min-width: 0; }
   .geo-excl-camps { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
   .geo-excl-empty { padding: 12px; font-size: 13px; color: var(--muted); }
+  .rep-tools { display: flex; align-items: center; gap: 8px; margin: 2px 0 12px; }
+  .rep-tools .pop { left: 0; right: auto; }
+  .rep-camp-menu { width: 340px; }
+  .rep-camp-bulk { display: flex; gap: 14px; margin: 8px 0 6px; font-size: 12.5px; }
+  .rep-camp-list { max-height: 260px; overflow-y: auto; }
+  .rep-camp-list .check-row label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rep-camp-st { margin-left: auto; font-size: 11px; color: var(--faint); padding-left: 8px; flex: none; }
+  .rep-cards-pop { width: 280px; padding: 6px 0; max-height: 420px; }
+  .rep-cards-pop .grp { padding: 8px 14px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); }
+  .rep-cards-pop label { display: flex; align-items: center; gap: 9px; padding: 6px 14px; font-size: 13.5px; cursor: pointer; }
+  .rep-cards-pop label:hover { background: var(--line-soft); }
+  .rep-cards-pop .foot { display: flex; justify-content: space-between; padding: 8px 14px 4px; border-top: 1px solid var(--line); margin-top: 6px; font-size: 12.5px; }
   .rep-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 4px; }
   .rep-card { display: block; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; cursor: pointer; font: inherit; color: inherit; transition: border-color .12s, background .12s; }
   .rep-card:hover { border-color: var(--accent); }
@@ -1673,6 +1685,33 @@
             <h2 class="rep-intro-title">Overview</h2>
             <p class="rep-intro-text">Change the date above to filter the report below. Select one or more metrics below to populate the display graph.</p>
           </div>
+          <div class="rep-tools">
+            <div class="filters" id="repFilterGroup">
+              <button class="filters-btn" id="repFiltersBtn" aria-haspopup="true" title="Filter by campaign" aria-label="Filter by campaign">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span class="count" id="repFilterCount" hidden>0</span>
+              </button>
+              <div class="pop filters-menu rep-camp-menu" id="repFiltersMenu" hidden>
+                <div class="filter-group-header">Campaigns</div>
+                <div class="filter-section">
+                  <input type="search" class="filter-input" id="repCampSearch" placeholder="Search campaigns" autocomplete="off" />
+                  <div class="rep-camp-bulk"><button type="button" class="prof-link" id="repCampAll">Select all shown</button><button type="button" class="prof-link" id="repCampNone">Clear</button></div>
+                  <div class="filter-checklist rep-camp-list" id="repCampList"></div>
+                </div>
+                <div class="filter-buttons">
+                  <button type="button" id="repCampReset">Reset</button>
+                  <button type="button" class="apply" id="repCampApply">Apply</button>
+                </div>
+              </div>
+            </div>
+            <div class="filters" id="repCardsGroup">
+              <button class="filters-btn" id="repCardsBtn" aria-haspopup="true" title="Choose which data cards to show">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                Cards <span class="count" id="repCardsCount">10</span>
+              </button>
+              <div class="pop col-pop rep-cards-pop" id="repCardsPop" hidden></div>
+            </div>
+          </div>
           <div id="repLoading" class="state"><div class="spinner"></div>Loading reporting…</div>
           <div id="repError" class="state" hidden></div>
           <div id="repCards" class="rep-grid" hidden></div>
@@ -1740,7 +1779,7 @@
                   <span class="count" id="accFilterCount" hidden>0</span>
                 </button>
                 <div class="pop filters-menu" id="accFiltersMenu" hidden>
-                  <div class="filter-group-header" onclick="toggleFilterGroup('acc-group-status', event)">
+                  <div class="filter-group-header" id="accStatusHeader" onclick="toggleFilterGroup('acc-group-status', event)">
                     <span class="toggle">−</span>Account Status
                   </div>
                   <div class="filter-group-items" id="acc-group-status">
@@ -3877,6 +3916,7 @@ function fmtCurrencyShort(n, under) {
   return (under || fmtCurrency0)(v);
 }
 const fmtInt = n => new Intl.NumberFormat(LOCALE).format(Math.round(n || 0));
+const fmtDec2 = n => new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n || 0);
 const fmtDec = n => new Intl.NumberFormat(LOCALE, { maximumFractionDigits:1 }).format(n || 0);
 const fmtPct = n => ((n || 0) * 100).toFixed(2) + "%";
 const fmtRoas = n => (n || 0).toFixed(2) + "\u00d7";
@@ -5042,6 +5082,85 @@ function initDashboard() {
 }
 
 // ---------- Reporting page ----------
+/* ---------- Overview: campaign filter + Cards chooser ----------
+   The filter narrows the cards and graph to chosen campaigns (hidden while a single campaign is
+   picked in the top bar, which already does that). Campaign names belong to an account, so the
+   choice is kept per account. */
+let repCampFilter = (() => { try { const f = loadPageFilters("reporting"); return f && Array.isArray(f.names) ? { account: f.account, names: f.names } : { account: null, names: [] }; } catch { return { account: null, names: [] }; } })();
+const repCampFilterActive = () => repCampFilter.account === GLOBAL_ACCOUNT ? repCampFilter.names : [];
+function repCampaignChoices() {
+  const seen = new Map();
+  const add = (name, status) => { if (name && !seen.has(name)) seen.set(name, String(status || "").toUpperCase()); };
+  if (GLOBAL_ACCOUNT !== "ALL" && state.campaigns && state.campaigns.length) state.campaigns.forEach(c => add(c.name, c.status));
+  else (accState.rows || []).forEach(r => (r.campaignList || (r.campaignNames || []).map(n => ({ name: n, status: "ENABLED" }))).forEach(c => add(c.name, c.status)));
+  // enabled first, then the rest; each alphabetical
+  return [...seen].map(([name, status]) => ({ name, status })).sort((a, b) => (a.status === "ENABLED" ? 0 : 1) - (b.status === "ENABLED" ? 0 : 1) || a.name.localeCompare(b.name));
+}
+function syncRepTools() {
+  const g = document.getElementById("repFilterGroup"); if (!g) return;
+  let picked = ""; try { picked = getCampPickerValue(); } catch { /* picker not set up yet */ }
+  g.hidden = !!picked;
+  const n = repCampFilterActive().length, c = document.getElementById("repFilterCount");
+  c.textContent = n; c.hidden = !n;
+  document.getElementById("repCardsCount").textContent = repCards.size;
+}
+function renderRepCampList() {
+  const q = document.getElementById("repCampSearch").value.trim().toLowerCase();
+  const box = document.getElementById("repCampList");
+  const picked = new Set(box.dataset.init ? [...box.querySelectorAll("input:checked")].map(i => i.value) : repCampFilterActive());
+  box.dataset.init = "1";
+  const all = repCampaignChoices();
+  const shown = all.filter(c => !q || c.name.toLowerCase().includes(q));
+  // keep ticks on campaigns hidden by the search
+  const hiddenPicked = [...picked].filter(n => !shown.some(c => c.name === n));
+  box.innerHTML = (shown.length ? shown.map((c, i) => '<div class="check-row"><input type="checkbox" id="repCamp_' + i + '" value="' + escapeHtml(c.name) + '"' + (picked.has(c.name) ? " checked" : "") + ' /><label for="repCamp_' + i + '" title="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) + '</label>' +
+    (c.status && c.status !== "ENABLED" ? '<span class="rep-camp-st">' + escapeHtml(titleCase(c.status)) + "</span>" : "") + "</div>").join("") : '<div class="filter-empty">' + (all.length ? "No campaigns match." : "No campaigns loaded yet.") + "</div>") +
+    hiddenPicked.map(n => '<input type="checkbox" value="' + escapeHtml(n) + '" checked hidden />').join("");
+}
+function applyRepCampFilter(names) {
+  repCampFilter = { account: GLOBAL_ACCOUNT, names };
+  savePageFilters("reporting", repCampFilter);
+  document.getElementById("repFiltersMenu").hidden = true;
+  syncRepTools();
+  loadReporting();
+}
+function renderRepCardsPop() {
+  const pop = document.getElementById("repCardsPop");
+  const groups = [["Default", REP_METRICS.filter(m => !m.group)], ...["Value", "Conversions", "Traffic", "Competitive"].map(g => [g, REP_METRICS.filter(m => m.group === g)])];
+  pop.innerHTML = groups.map(([g, ms]) => '<div class="grp">' + g + "</div>" + ms.map(m => '<label><input type="checkbox" data-card="' + m.key + '"' + (repCards.has(m.key) ? " checked" : "") + " />" + escapeHtml(m.label) + "</label>").join("")).join("") +
+    '<div class="foot"><button type="button" class="prof-link" id="repCardsDefault">Reset to default</button><span>' + repCards.size + " shown</span></div>";
+}
+function setRepCards(keys) {
+  repCards = new Set(REP_METRICS.map(m => m.key).filter(k => keys.has(k)));
+  uiSave("reporting", { cards: [...repCards] });
+  // a hidden card can't stay selected on the graph
+  if (repSelectedMetric && !repCards.has(repSelectedMetric)) { repSelectedMetric = repSecondMetric && repCards.has(repSecondMetric) ? repSecondMetric : null; repSecondMetric = null; }
+  if (repSecondMetric && !repCards.has(repSecondMetric)) repSecondMetric = null;
+  uiSave("reporting", { selected: repSelectedMetric, second: repSecondMetric });
+  syncRepTools(); renderRepCardsPop();
+  if (repSeries) { renderReportingCards(); renderReportingChart(); }
+}
+(function wireRepTools() {
+  const fb = document.getElementById("repFiltersBtn"), fm = document.getElementById("repFiltersMenu");
+  fb.addEventListener("click", e => { e.stopPropagation(); const open = fm.hidden; closeAllMenus(); if (open) { document.getElementById("repCampSearch").value = ""; delete document.getElementById("repCampList").dataset.init; renderRepCampList(); fm.hidden = false; document.getElementById("repCampSearch").focus(); } });
+  fm.addEventListener("click", e => e.stopPropagation());
+  document.getElementById("repCampSearch").addEventListener("input", renderRepCampList);
+  document.getElementById("repCampAll").addEventListener("click", () => { document.querySelectorAll("#repCampList input[type=checkbox]:not([hidden])").forEach(i => i.checked = true); });
+  document.getElementById("repCampNone").addEventListener("click", () => { document.querySelectorAll("#repCampList input[type=checkbox]").forEach(i => i.checked = false); });
+  document.getElementById("repCampApply").addEventListener("click", () => applyRepCampFilter([...document.querySelectorAll("#repCampList input:checked")].map(i => i.value)));
+  document.getElementById("repCampReset").addEventListener("click", () => applyRepCampFilter([]));
+  const cb = document.getElementById("repCardsBtn"), cp = document.getElementById("repCardsPop");
+  cb.addEventListener("click", e => { e.stopPropagation(); const open = cp.hidden; closeAllMenus(); if (open) { renderRepCardsPop(); cp.hidden = false; } });
+  cp.addEventListener("click", e => {
+    e.stopPropagation();
+    if (e.target.id === "repCardsDefault") { setRepCards(new Set(REP_DEFAULT_CARDS)); return; }
+    const box = e.target.closest("input[data-card]"); if (!box) return;
+    const keys = new Set(repCards); box.checked ? keys.add(box.dataset.card) : keys.delete(box.dataset.card);
+    if (!keys.size) { box.checked = true; showToast("Keep at least one card."); return; }
+    setRepCards(keys);
+  });
+  setTimeout(syncRepTools, 0); // after the card list below is set up
+})();
 function initReporting() {
   document.getElementById("repSignedOut").hidden = signedIn;
   document.getElementById("repSignedIn").hidden = !signedIn;
@@ -5080,7 +5199,10 @@ async function loadReporting() {
   showEl("repError", false); showEl("repCards", false); showEl("repLoading", true);
   try {
     const campaign = getCampPickerValue();
-    const params = "customerId=" + encodeURIComponent(GLOBAL_ACCOUNT) + "&dateRange=" + encodeURIComponent(rangeToGAQL(SHARED_DATE_RANGE)) + (campaign ? "&campaign=" + encodeURIComponent(campaign) : "");
+    const fc = campaign ? [] : repCampFilterActive();
+    const params = "customerId=" + encodeURIComponent(GLOBAL_ACCOUNT) + "&dateRange=" + encodeURIComponent(rangeToGAQL(SHARED_DATE_RANGE)) + (campaign ? "&campaign=" + encodeURIComponent(campaign) : "") +
+      (fc.length ? "&campaigns=" + encodeURIComponent(JSON.stringify(fc)) : "");
+    syncRepTools();
     if (!accState.wired) { accState.wired = true; wireAccountsControls(); restoreAccFilters(); }
     updateAccCompareUI();
     const cmpRange = accState.compareEnabled ? getAccCompareRange() : null;
@@ -5125,13 +5247,32 @@ const REP_METRICS = [
   { key: "convrate", label: "Conv. Rate", sub: "", fmt: fmtPct, val: b => b.clicks ? b.conversions / b.clicks : 0 },
   { key: "impshare", label: "Search Imp. Share", sub: "", fmt: fmtPct, val: b => b.shareWeight ? b.impShareW / b.shareWeight : null },
   { key: "clickshare", label: "Click Share", sub: "", fmt: fmtPct, val: b => b.shareWeight ? b.clickShareW / b.shareWeight : null },
+  // Optional cards (switched on from the Cards button)
+  { key: "convvalue", group: "Value", label: "Conv. Value", sub: "", fmt: fmtCurrency0, money: true, val: b => b.convValue },
+  { key: "roas", group: "Value", label: "ROAS", sub: "Conv. Value / Cost", fmt: v => fmtDec2(v) + "x", val: b => b.cost ? b.convValue / b.cost : 0 },
+  { key: "valueperconv", group: "Value", label: "Value / Conv.", sub: "", fmt: fmtCurrency, money: true, val: b => b.conversions ? b.convValue / b.conversions : 0 },
+  { key: "allconv", group: "Conversions", label: "All Conv.", sub: "", fmt: fmtInt, val: b => b.allConv },
+  { key: "allconvvalue", group: "Conversions", label: "All Conv. Value", sub: "", fmt: fmtCurrency0, money: true, val: b => b.allConvValue },
+  { key: "viewthrough", group: "Conversions", label: "View-through Conv.", sub: "", fmt: fmtInt, val: b => b.viewThrough },
+  { key: "costperallconv", group: "Conversions", label: "Cost / All Conv.", sub: "", fmt: fmtCurrency0, money: true, val: b => b.allConv ? b.cost / b.allConv : 0 },
+  { key: "cpm", group: "Traffic", label: "Avg. CPM", sub: "Cost per 1,000 impr.", fmt: fmtCurrency, money: true, val: b => b.impressions ? b.cost / b.impressions * 1000 : 0 },
+  { key: "topis", group: "Competitive", label: "Search Top IS", sub: "", fmt: fmtPct, val: b => b.shareWeight && b.topShareW ? b.topShareW / b.shareWeight : null },
+  { key: "abstopis", group: "Competitive", label: "Search Abs. Top IS", sub: "", fmt: fmtPct, val: b => b.shareWeight && b.absTopShareW ? b.absTopShareW / b.shareWeight : null },
+  { key: "budgetlostis", group: "Competitive", label: "Search Lost IS (Budget)", sub: "", fmt: fmtPct, val: b => b.shareWeight && (b.topShareW || b.absTopShareW) ? b.budgetLostW / b.shareWeight : null }, // only once the top-IS query worked
+  { key: "ranklostis", group: "Competitive", label: "Search Lost IS (Rank)", sub: "", fmt: fmtPct, val: b => b.shareWeight && (b.topShareW || b.absTopShareW) ? b.rankLostW / b.shareWeight : null },
 ];
+const REP_DEFAULT_CARDS = ["clicks", "avgcpc", "cost", "ctr", "impressions", "conversions", "cpa", "convrate", "impshare", "clickshare"];
+let repCards = new Set(REP_DEFAULT_CARDS);
+try { const c = (uiGet("reporting") || {}).cards; if (Array.isArray(c) && c.length) repCards = new Set(c.filter(k => REP_METRICS.some(m => m.key === k))); } catch {}
+const repShownMetrics = () => REP_METRICS.filter(m => repCards.has(m.key));
 // Money metrics and impressions show short (£10.4k, 40.6k) on the cards and graph; hovering shows
 // the full figure (£10,389.47, 40,567).
 const repShow = (m, v) => m.money ? fmtCurrencyShort(v, m.fmt) : m.compact ? fmtCountShort(v) : m.fmt(v);
 const repFull = (m, v) => v == null ? "" : m.money ? fmtCurrencyFull(v) : m.compact && Math.abs(v) >= 1000 ? fmtInt(v) : "";
 const repFullTitle = (m, v) => repFull(m, v) ? ' title="' + repFull(m, v) + '"' : "";
-const REP_BUCKET_KEYS = ["clicks", "impressions", "cost", "conversions", "impShareW", "clickShareW", "shareWeight"];
+const REP_BUCKET_KEYS = ["clicks", "impressions", "cost", "conversions", "convValue", "allConv", "allConvValue", "viewThrough",
+  "impShareW", "clickShareW", "shareWeight", "topShareW", "absTopShareW", "budgetLostW", "rankLostW"];
+const repEmptyBucket = extra => Object.assign(Object.fromEntries(REP_BUCKET_KEYS.map(k => [k, 0])), extra || {});
 let repSeries = [];
 let repPrevSeries = null; // comparison period's daily series (only while Compare is on)
 // Scorecard keys → the table's keys, so "is lower better?" matches the table's arrows.
@@ -5207,7 +5348,7 @@ function rangeBounds(r) {
 }
 
 function repSumBucket(list) {
-  const t = { clicks: 0, impressions: 0, cost: 0, conversions: 0, impShareW: 0, clickShareW: 0, shareWeight: 0 };
+  const t = repEmptyBucket();
   list.forEach(b => REP_BUCKET_KEYS.forEach(k => t[k] += b[k] || 0));
   return t;
 }
@@ -5237,15 +5378,15 @@ function onRepGranChange() {
 
 // Impression share / click share come back empty for the whole account: they're only shown
 // once a single campaign is picked in the top bar.
-const REP_CAMPAIGN_ONLY = new Set(["impshare", "clickshare"]);
-const repCampaignOnlyNA = (m, v) => v == null && REP_CAMPAIGN_ONLY.has(m.key) && !getCampPickerValue();
+const REP_CAMPAIGN_ONLY = new Set(["impshare", "clickshare", "topis", "abstopis", "budgetlostis", "ranklostis"]);
+const repCampaignOnlyNA = (m, v) => v == null && REP_CAMPAIGN_ONLY.has(m.key) && !getCampPickerValue() && !repCampFilterActive().length;
 function renderReportingCards() {
   const total = repSumBucket(repSeries);
   const prevTotal = accState.compareEnabled && repPrevSeries ? repSumBucket(repPrevSeries) : null;
-  document.getElementById("repCards").innerHTML = REP_METRICS.map(m => {
+  document.getElementById("repCards").innerHTML = repShownMetrics().map(m => {
     const v = m.val(total);
     if (repCampaignOnlyNA(m, v)) {
-      return '<div class="rep-card rep-card-na" aria-disabled="true" data-metric="' + m.key + '" title="Pick a campaign in the top bar to see ' + m.label + '">' +
+      return '<div class="rep-card rep-card-na" aria-disabled="true" data-metric="' + m.key + '" title="Pick a campaign in the top bar, or filter to campaigns, to see ' + m.label + '">' +
         '<div class="rep-label">' + m.label + (m.sub ? ' <span class="rep-sub">' + m.sub + "</span>" : "") + "</div>" +
         '<div class="rep-na">Metric available at campaign-level only.</div></div>';
     }
@@ -5289,7 +5430,7 @@ function repBucketize(series, gran) {
   series.forEach(d => {
     const k = repBucketKey(d.date, gran);
     let g = groups.get(k.sortKey);
-    if (!g) { g = { label: k.label, sortKey: k.sortKey, clicks: 0, impressions: 0, cost: 0, conversions: 0, impShareW: 0, clickShareW: 0, shareWeight: 0 }; groups.set(k.sortKey, g); }
+    if (!g) { g = repEmptyBucket({ label: k.label, sortKey: k.sortKey }); groups.set(k.sortKey, g); }
     REP_BUCKET_KEYS.forEach(key => g[key] += d[key] || 0);
   });
   return [...groups.values()].sort((a, b) => a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0);
@@ -5310,7 +5451,7 @@ function renderReportingChart() {
   const b = repRangeBounds();
   const p2 = n => String(n).padStart(2, "0");
   const map = new Map();
-  const emptyBucket = (k) => ({ label: k.label, sortKey: k.sortKey, clicks: 0, impressions: 0, cost: 0, conversions: 0, impShareW: 0, clickShareW: 0, shareWeight: 0 });
+  const emptyBucket = (k) => repEmptyBucket({ label: k.label, sortKey: k.sortKey });
   if (b.start <= b.end) {
     for (let d = new Date(b.start); d <= b.end; d.setDate(d.getDate() + 1)) {
       const ds = d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
@@ -5376,7 +5517,8 @@ async function exportReportingPdf() {
   // Header
   const sel = document.getElementById("globalAccountSelect");
   const acct = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].text : "All Accounts";
-  const camp = getCampPickerValue() || "All campaigns";
+  const fc = repCampFilterActive();
+  const camp = getCampPickerValue() || (fc.length === 1 ? fc[0] : fc.length ? fc.length + " campaigns" : "All campaigns");
   const range = SHARED_DATE_RANGE.label || (typeof prettyRangeLabel === "function" ? prettyRangeLabel(SHARED_DATE_RANGE) : "");
   const cmpOn = !!accState.compareEnabled;
   const prevTotal = cmpOn && repPrevSeries ? repSumBucket(repPrevSeries) : null;
@@ -5388,7 +5530,8 @@ async function exportReportingPdf() {
   // Scorecards (2 rows x 5)
   const total = repSumBucket(repSeries);
   const gap = 8, cw = (PW - 2 * M - gap * 4) / 5, ch = 44;
-  REP_METRICS.forEach((m, idx) => {
+  const pdfCards = repShownMetrics();
+  pdfCards.forEach((m, idx) => {
     const x = M + (idx % 5) * (cw + gap), y = 70 + Math.floor(idx / 5) * (ch + gap);
     const on = m.key === repSelectedMetric, on2 = m.key === repSecondMetric;
     doc.setDrawColor(...(on ? ACC : on2 ? [234, 179, 8] : [226, 232, 240]));
@@ -5413,7 +5556,7 @@ async function exportReportingPdf() {
     }
   });
   // Graph
-  let y = 70 + 2 * (ch + gap) + 10;
+  let y = 70 + Math.max(1, Math.ceil(pdfCards.length / 5)) * (ch + gap) + 10;
   const metric2 = repSecondMetric ? REP_METRICS.find(m => m.key === repSecondMetric) : null;
   const m1 = REP_METRICS.find(m => m.key === repSelectedMetric);
   const chartSvg = document.querySelector("#repChartBody svg");
@@ -6095,6 +6238,7 @@ function resetAccountScopedFilters() {
 
 function onGlobalAccountChange(val) {
   GLOBAL_ACCOUNT = val;
+  try { updateAccFilterCount(); syncRepTools(); } catch {}
   setTimeout(cannBackgroundCheck, 1500);
   try { localStorage.setItem("globalAccount", val); } catch {}
   // Campaign selection is account-specific — always clear it when the account changes,
@@ -6398,6 +6542,7 @@ function showApp(accounts) {
 }
 
 function closeAllMenus() {
+  ["repFiltersMenu", "repCardsPop"].forEach(id => { const e = document.getElementById(id); if (e) e.hidden = true; });
   if (typeof closeTopDatePop === "function") closeTopDatePop();
   { const m = document.getElementById("navUserMenu"); if (m && !m.hidden) { m.hidden = true; document.getElementById("navUserBtn").setAttribute("aria-expanded", "false"); } }
   ["acctPickerPop", "schBreakPop", "schExportPop", "schColsPop", "ngSizePop", "ngFiltersMenu", "ngExportPop", "ngColsPop", "filtersMenu", "colsPop", "viewsPop", "comparePop", "exportPop", "accColsPop", "accViewsPop", "accExportPop", "accFiltersMenu", "accComparePop", "assetsFiltersMenu", "underspendFiltersMenu", "biddingFiltersMenu", "assetsExportPop", "usExportPop", "bidExportPop", "lpFiltersMenu", "lpExportPop", "lpColsPop", "lpViewPop", "geoFiltersMenu", "acFiltersMenu", "acViewPop", "acExportPop", "acColsPop", "campPickerPop", "cannFiltersMenu", "geoColsPop", "coFiltersMenu", "coViewPop", "coExportPop", "stFiltersMenu", "repAnnPop", "locFiltersMenu", "locColsPop", "locExportPop", "locLevelPop", "negFiltersMenu", "negViewPop", "negColsPop", "negExportPop"].forEach(id => {
@@ -7234,7 +7379,7 @@ function wireAccountsControls() {
   }));
 
   const filtersMenu = document.getElementById("accFiltersMenu");
-  document.getElementById("accFiltersBtn").addEventListener("click", e => { e.stopPropagation(); const open = filtersMenu.hidden; closeAllMenus(); if (open) filtersMenu.hidden = false; });
+  document.getElementById("accFiltersBtn").addEventListener("click", e => { e.stopPropagation(); const open = filtersMenu.hidden; closeAllMenus(); if (open) { syncAccStatusGroup(); filtersMenu.hidden = false; } });
   const ahBtn = document.getElementById("accHeatmapBtn");
   ahBtn.addEventListener("click", e => { e.stopPropagation(); accState.heatmap = !accState.heatmap; ahBtn.classList.toggle("toggled", accState.heatmap); ahBtn.setAttribute("aria-pressed", accState.heatmap ? "true" : "false"); persistUi("accounts", accState); renderAccountsTable(); });
   ahBtn.classList.toggle("toggled", !!accState.heatmap); ahBtn.setAttribute("aria-pressed", accState.heatmap ? "true" : "false");
@@ -7405,8 +7550,16 @@ function resetAccFilters() {
   applyAccFilters();
 }
 
+// Account Status only means something across several accounts, so it's hidden (and not counted)
+// when one account is picked in the top bar.
+function syncAccStatusGroup() {
+  const single = GLOBAL_ACCOUNT !== "ALL";
+  const h = document.getElementById("accStatusHeader"), items = document.getElementById("acc-group-status");
+  if (h) h.hidden = single;
+  if (items) { if (single) items.hidden = true; else if (h && h.querySelector(".toggle") && h.querySelector(".toggle").textContent === "\u2212") items.hidden = false; }
+}
 function updateAccFilterCount() {
-  let n = accState.filterAccountStatus.size + accState.filterCampaignStatus.size + accState.filterChannelType.size;
+  let n = (GLOBAL_ACCOUNT === "ALL" ? accState.filterAccountStatus.size : 0) + accState.filterCampaignStatus.size + accState.filterChannelType.size;
   if ((accState.filterCampName || "").trim()) n++;
   if (accState.filterImpValue > 0) n++;
   if (accState.filterCostValue > 0) n++;
