@@ -9110,11 +9110,9 @@ function buildHeatmap(rows, keys, enabled) {
   };
 }
 
-function renderLandingPagesTable() {
-  const level = lpState.viewLevel;
-  renderDataTable({
-    state: lpState,
-    columns: () => {
+// The table's columns for a view level. Columns that define the view (Campaign, Ad Group, Source,
+// URL, Used In) are always shown; Clicks and Conv. Rate can be switched off in the Columns menu.
+function lpColumns(level) {
       const cols = [];
       if (lpState.account === "ALL") cols.push({ key: "account", label: "Account", align: "txt", width: 170, always: true, sort: r => r.accountName || "", cell: r => logoHtml(r.accountId, r.accountName) + escapeHtml(r.accountName || "") });
       if (level === "campaign" || level === "adgroup") cols.push({ key: "name", label: "Campaign", align: "txt", width: 200, group: "Columns", cls: "name", locked: true, cell: r => escapeHtml(r.name) });
@@ -9123,6 +9121,9 @@ function renderLandingPagesTable() {
       cols.push(
         { key: "source", label: "Source", align: "txt", width: 110, group: "Columns", locked: true, sort: r => (r.sources || [r.source]).join(","),
           cell: r => (r.sources || [r.source]).map(srcTag).join(" ") },
+        level !== "url" ? { key: "finalUrl", label: "Landing Pages", align: "txt", width: 300, group: "Columns", locked: true, sort: r => r.urls.size,
+          cell: r => { const u = [...r.urls].sort(); if (u.length === 1) { const safe = escapeHtml(u[0]); return '<a href="' + safe + '" target="_blank" rel="noopener noreferrer" class="lp-link" title="' + safe + '">' + safe + "</a>"; }
+            return '<span class="lp-used" title="' + escapeHtml(u.join("\n")) + '">' + u.length + " landing pages</span>"; } } :
         { key: "finalUrl", label: "Final URL / Landing Page", align: "txt", width: 360, group: "Columns", locked: true, cell: r => { const safe = escapeHtml(r.finalUrl || ""); return level === "url" ? '<a href="' + safe + '" target="_blank" rel="noopener noreferrer" class="lp-link" title="' + safe + '">' + safe + "</a>" : escapeHtml(r.finalUrl || "—"); } },
         { key: "clicks", label: "Clicks", align: "num", width: 90, group: "Columns", cls: "tabnum", cell: r => fmtInt(r.clicks || 0) },
         { key: "convRate", label: "Conv. Rate", align: "num", width: 110, group: "Columns", cls: "tabnum", cell: r => fmtPct(r.convRate || 0) }
@@ -9141,8 +9142,14 @@ function renderLandingPagesTable() {
             return '<span class="lp-used" title="' + escapeHtml(tip) + '">' + text + "</span>";
           } });
       }
+      cols.forEach(c => { if (c.locked) c.always = true; });
       return cols;
-    },
+}
+function renderLandingPagesTable() {
+  const level = lpState.viewLevel;
+  renderDataTable({
+    state: lpState,
+    columns: () => lpColumns(level),
     colOrderKey: "landingpages",
     prefKey: "landingpages",
     heatmap: true,
@@ -9184,7 +9191,8 @@ function renderLandingPagesTable() {
         rows.forEach(r => {
           const key = (r.accountName || "") + "|" + (r.name || "") + "|" + (r.adGroup || "") + "|" + (r.source || "");
           let row = agg.get(key);
-          if (!row) { row = { accountName: r.accountName, accountId: r.accountId, name: r.name, adGroup: r.adGroup, source: r.source, finalUrl: "", clicks: 0, conversions: 0 }; agg.set(key, row); }
+          if (!row) { row = { accountName: r.accountName, accountId: r.accountId, name: r.name, adGroup: r.adGroup, source: r.source, finalUrl: "", urls: new Set(), clicks: 0, conversions: 0 }; agg.set(key, row); }
+          if (r.finalUrl) row.urls.add(r.finalUrl);
           row.clicks += r.clicks || 0;
           row.conversions += r.conversions || 0;
         });
@@ -9195,7 +9203,8 @@ function renderLandingPagesTable() {
         rows.forEach(r => {
           const key = (r.accountName || "") + "|" + (r.name || "") + "|" + (r.source || "");
           let row = agg.get(key);
-          if (!row) { row = { accountName: r.accountName, accountId: r.accountId, name: r.name, adGroup: "", source: r.source, finalUrl: "", clicks: 0, conversions: 0 }; agg.set(key, row); }
+          if (!row) { row = { accountName: r.accountName, accountId: r.accountId, name: r.name, adGroup: "", source: r.source, finalUrl: "", urls: new Set(), clicks: 0, conversions: 0 }; agg.set(key, row); }
+          if (r.finalUrl) row.urls.add(r.finalUrl);
           row.clicks += r.clicks || 0;
           row.conversions += r.conversions || 0;
         });
@@ -9218,7 +9227,7 @@ function renderLandingPagesTable() {
 }
 
 function renderLpColsPop() {
-  renderGroupedCols("lpColsPop", LP_COLUMNS, LP_COL_GROUPS, lpState.visible, lpState.openColGroups, key => {
+  renderGroupedCols("lpColsPop", lpColumns(lpState.viewLevel).filter(c => c.key !== "account"), LP_COL_GROUPS, lpState.visible, lpState.openColGroups, key => {
     lpState.visible.has(key) ? lpState.visible.delete(key) : lpState.visible.add(key); setColVisible("landingpages", lpState.visible);
     syncLpColsCount();
     renderLpColsPop();
@@ -9226,7 +9235,7 @@ function renderLpColsPop() {
     renderLandingPagesTable();
   });
 }
-function syncLpColsCount() { document.getElementById("lpColsCount").textContent = lpState.visible.size; }
+function syncLpColsCount() { document.getElementById("lpColsCount").textContent = lpColumns(lpState.viewLevel).filter(c => c.key !== "account" && (c.always || lpState.visible.has(c.key))).length; }
 
 function renderLpViewPop() {
   const pop = document.getElementById("lpViewPop");
@@ -9239,6 +9248,7 @@ function renderLpViewPop() {
     document.getElementById("lpViewLabel").textContent = LP_VIEW_LEVELS.find(([id]) => id === lpState.viewLevel)[1];
     pop.hidden = true;
     lpState.currentPage = 1;
+    syncLpColsCount();
     renderLandingPagesTable();
   }));
 }
@@ -12197,6 +12207,8 @@ function exportLandingPages(fmt) {
     if (c.key === "adGroup") return r.adGroup || "—";
     if (c.key === "ctr" || c.key === "convRate") return fmtPct(r[c.key] || 0);
     if (c.key === "clicks") return r.clicks || 0;
+    if (c.key === "finalUrl" && r.urls) return [...r.urls].sort().join("; ");
+    if (c.key === "usedIn" && r.usedPairs) return [...new Set(r.usedPairs.map(([cp, g]) => cp + (g ? " › " + g : "")))].sort().join("; ");
     return r[c.key] != null ? r[c.key] : "";
   }));
   exportMatrix(fmt, "landing-pages-" + new Date().toISOString().slice(0, 10), "Landing Pages", header, data);
