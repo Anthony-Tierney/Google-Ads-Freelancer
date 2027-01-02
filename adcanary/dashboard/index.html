@@ -3712,6 +3712,10 @@ function restoreUiPrefs() {
   apply("bidding", typeof biddingState !== "undefined" ? biddingState : null, ["sort", "pageSize", "columnWidths"]);
   apply("audit", typeof auditState !== "undefined" ? auditState : null, ["pageSize", "columnWidths"]);
   apply("geocoverage", typeof geoState !== "undefined" ? geoState : null, ["sort", "columnWidths", "sideWidth", "heatmap", "exclOpen"]);
+  // Saved "View:" choices (ignored if a view has since been removed)
+  const view = (table, st, levels) => { if (!st || typeof levels === "undefined") return; const v = uiGet(table).viewLevel; if (levels.some(([id]) => id === v)) st.viewLevel = v; };
+  view("landingpages", typeof lpState !== "undefined" ? lpState : null, typeof LP_VIEW_LEVELS !== "undefined" ? LP_VIEW_LEVELS : undefined);
+  view("adcopy", typeof acState !== "undefined" ? acState : null, typeof AC_VIEW_LEVELS !== "undefined" ? AC_VIEW_LEVELS : undefined);
 }
 
 // Shared date range across every page (any category). Chosen on one page, it applies
@@ -7688,7 +7692,7 @@ function renderAccountsTable() {
       state: accState,
       columns: () => COLUMNS,
       colOrderKey: "campaigns",
-      prefKey: "campaigns",
+      prefKey: "accounts", // same saved settings as the All Accounts table (both use accState)
       heatmap: accState.heatmap,
       resetPageOnSort: true,
       ids: { colgroup: "acc-colgroup", thead: "acc-thead", tbody: "acc-tbody", tfoot: "acc-tfoot", pagination: "accPagination" },
@@ -8438,7 +8442,7 @@ const AH_DETAILS = {
     return out;
   },
 };
-const AH_OPEN = new Set(); // cards whose details are expanded
+const AH_OPEN = new Set((() => { try { return uiGet("audithub").open || []; } catch { return []; } })()); // cards whose details are expanded (remembered)
 const AH_BUSY = new Set(); // checks being re-run by Refresh
 // Pages whose fetch times make up the Audit page's "Last fetched" (Keywords & Negatives needs a single account).
 function AUDIT_HUB_SOURCES() { return ["audit", "assets", "bidding"].concat(GLOBAL_ACCOUNT === "ALL" ? [] : ["cannibalization"]); }
@@ -8505,6 +8509,7 @@ document.getElementById("auditHubGrid").addEventListener("click", e => {
   const card = e.target.closest(".ah-card"); if (!card) return;
   if (e.target.closest(".ah-more")) { // expand / collapse the details
     const p = card.dataset.page; AH_OPEN.has(p) ? AH_OPEN.delete(p) : AH_OPEN.add(p);
+    uiSave("audithub", { open: [...AH_OPEN] });
     renderAuditHub(); const b = document.querySelector('.ah-card[data-page="' + p + '"] .ah-more'); if (b) b.focus();
     return;
   }
@@ -9249,6 +9254,7 @@ function renderLpViewPop() {
   }).join("");
   pop.querySelectorAll("[data-lpview]").forEach(row => row.addEventListener("click", () => {
     lpState.viewLevel = row.dataset.lpview;
+    uiSave("landingpages", { viewLevel: lpState.viewLevel });
     document.getElementById("lpViewLabel").textContent = LP_VIEW_LEVELS.find(([id]) => id === lpState.viewLevel)[1];
     pop.hidden = true;
     lpState.currentPage = 1;
@@ -10314,6 +10320,7 @@ function populateAcFilterOptions() {
 }
 
 function initAdCopy() {
+  { const l = AC_VIEW_LEVELS.find(([id]) => id === acState.viewLevel); if (l) document.getElementById("acViewLabel").textContent = l[1]; }
   document.getElementById("acSignedOut").hidden = signedIn;
   document.getElementById("acSignedIn").hidden = !signedIn;
   if (!signedIn) return;
@@ -10422,6 +10429,7 @@ function renderAcViewPop() {
   }).join("");
   pop.querySelectorAll("[data-acview]").forEach(row => row.addEventListener("click", () => {
     acState.viewLevel = row.dataset.acview;
+    uiSave("adcopy", { viewLevel: acState.viewLevel });
     document.getElementById("acViewLabel").textContent = AC_VIEW_LEVELS.find(([id]) => id === acState.viewLevel)[1];
     pop.hidden = true;
     acState.currentPage = 1;
@@ -10659,6 +10667,19 @@ function populateGeoFilterOptions() {
   document.getElementById("geofLoc").value = geoState.filters.loc || "";
 }
 
+// Campaign names only apply to the account they were picked on; status and location text apply everywhere.
+function saveGeoFilters() {
+  const f = geoState.filters;
+  savePageFilters("geocoverage", { status: [...f.status], loc: f.loc || "", locOp: f.locOp || "contains", names: [...f.names], namesAccount: GLOBAL_ACCOUNT });
+}
+try {
+  const g = loadPageFilters("geocoverage");
+  if (g) {
+    if (Array.isArray(g.status)) geoState.filters.status = new Set(g.status);
+    geoState.filters.loc = g.loc || ""; geoState.filters.locOp = g.locOp || "contains";
+    if (Array.isArray(g.names) && g.namesAccount === GLOBAL_ACCOUNT) geoState.filters.names = new Set(g.names);
+  }
+} catch {}
 function applyGeoFilters() {
   geoState.filters.names = readCheckList("geoNameList");
   const st = new Set();
@@ -10668,6 +10689,7 @@ function applyGeoFilters() {
   geoState.filters.status = st;
   geoState.filters.loc = document.getElementById("geofLoc").value;
   geoState.filters.locOp = document.getElementById("geofLocOp").value || "contains";
+  saveGeoFilters();
   document.getElementById("geoFiltersMenu").hidden = true;
   updateGeoFilterCount();
   renderGeoCoverage();
@@ -10677,6 +10699,7 @@ function resetGeoFilters() {
   geoState.filters.names = new Set([...geoState.allCampaigns].filter(n => geoState.campaignStatus.get(n) === "ENABLED"));
   geoState.filters.status = new Set(["ENABLED"]);
   geoState.filters.loc = ""; geoState.filters.locOp = "contains";
+  saveGeoFilters();
   populateGeoFilterOptions();
   updateGeoFilterCount();
   renderGeoCoverage();
