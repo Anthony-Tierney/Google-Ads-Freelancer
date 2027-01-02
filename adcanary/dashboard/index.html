@@ -754,6 +754,14 @@
   .grow { flex: 1; }
   .toolset { display: flex; align-items: flex-end; gap: 8px; margin-left: auto; }
   .toolset [id$="ExportGroup"] { order: 99; }
+  /* Filters sits on the left of its row (icon only); everything else stays on the right. */
+  .filters-lead { order: -1; margin-right: auto; }
+  .filters-lead > .pop { left: 0; right: auto; }
+  .toolset:has(> .filters-lead) { flex: 1 1 auto; }
+  .controls-row:has(> .toolset > .filters-lead) > .grow { display: none; }
+  /* Structure: Filters first, then the "2 campaigns · 14 ad groups shown" summary beside it */
+  #stControls .filters-lead { order: -2; margin-right: 0; }
+  #stControls .st-summary { order: -1; margin-right: auto; align-self: center; }
 
   .filters { position: relative; }
   .filters-btn {
@@ -1361,8 +1369,8 @@
                   Heatmap
                 </button>
               </div>
-              <div class="filters" id="campaignsFilterGroup">
-                <button class="filters-btn" id="filtersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="campaignsFilterGroup">
+                <button class="filters-btn" id="filtersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                   <span class="count" id="filterCount" hidden>0</span>
                 </button>
@@ -1530,7 +1538,6 @@
             <p class="rep-intro-text">How the selected account is built: its campaigns, and the ad groups inside each one. Click a campaign to collapse or expand its ad groups, and an ad group to see its enabled keywords.</p>
           </div>
           <div class="controls-row account" id="stControls">
-            <div class="st-summary" id="stSummary"></div>
             <div class="grow"></div>
             <div class="toolset">
               <div class="filters st-zoom" title="Zoom">
@@ -1545,8 +1552,9 @@
                   <span id="stToggleAllLabel">Collapse all</span>
                 </button>
               </div>
-              <div class="filters" id="stFilterGroup">
-                <button class="filters-btn" id="stFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="st-summary" id="stSummary"></div>
+              <div class="filters filters-lead" id="stFilterGroup">
+                <button class="filters-btn" id="stFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                   <span class="count" id="stFilterCount" hidden>0</span>
                 </button>
@@ -1682,8 +1690,8 @@
                   Heatmap
                 </button>
               </div>
-              <div class="filters" id="accountsFilterGroup">
-                <button class="filters-btn" id="accFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="accountsFilterGroup">
+                <button class="filters-btn" id="accFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                   <span class="count" id="accFilterCount" hidden>0</span>
                 </button>
@@ -1862,10 +1870,10 @@
                   Heatmap
                 </button>
               </div>
-              <div class="filters" id="acFilterGroup">
-                <button class="filters-btn" id="acFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="acFilterGroup">
+                <button class="filters-btn" id="acFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                  Filters <span class="count" id="acFilterCount" hidden>0</span>
+                  <span class="count" id="acFilterCount" hidden>0</span>
                 </button>
                 <div class="pop filters-menu" id="acFiltersMenu" hidden>
                   <div class="filter-group-header" id="acfAccountSection" onclick="toggleFilterGroup('ac-group-account', event)">
@@ -2026,10 +2034,10 @@
                   Heatmap
                 </button>
               </div>
-              <div class="filters" id="negFilterGroup">
-                <button class="filters-btn" id="negFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="negFilterGroup">
+                <button class="filters-btn" id="negFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                  Filters <span class="count" id="negFilterCount" hidden>0</span>
+                  <span class="count" id="negFilterCount" hidden>0</span>
                 </button>
                 <div class="pop filters-menu" id="negFiltersMenu" hidden>
                   <div class="filter-group-header" onclick="toggleFilterGroup('neg-group-clicks', event)"><span class="toggle">−</span>Minimum Clicks</div>
@@ -2142,10 +2150,10 @@
                   Heatmap
                 </button>
               </div>
-              <div class="filters" id="ngFilterGroup">
-                <button class="filters-btn" id="ngFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="ngFilterGroup">
+                <button class="filters-btn" id="ngFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                  Filters <span class="count" id="ngFilterCount" hidden>0</span>
+                  <span class="count" id="ngFilterCount" hidden>0</span>
                 </button>
                                 <div class="pop filters-menu" id="ngFiltersMenu" hidden>
                   <div class="filter-group-header" onclick="toggleFilterGroup('ng-group-clicks', event)"><span class="toggle">−</span>Minimum Clicks</div>
@@ -2342,8 +2350,8 @@
           <div class="controls-row account">
             <div class="grow"></div>
             <div class="toolset">
-              <div class="filters" id="assetsFilterGroup">
-                <button class="filters-btn" id="assetsFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="assetsFilterGroup">
+                <button class="filters-btn" id="assetsFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                   <span class="count" id="assetsFilterCount" hidden>0</span>
                 </button>
@@ -2454,10 +2462,10 @@
                   Heatmap
                 </button>
               </div>
-              <div class="filters" id="lpFilterGroup">
-                <button class="filters-btn" id="lpFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="lpFilterGroup">
+                <button class="filters-btn" id="lpFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                  Filters <span class="count" id="lpFilterCount" hidden>0</span>
+                  <span class="count" id="lpFilterCount" hidden>0</span>
                 </button>
                 <div class="pop filters-menu" id="lpFiltersMenu" hidden>
                   <div class="filter-group-header" onclick="toggleFilterGroup('lp-group-name', event)">
@@ -2586,8 +2594,8 @@
                   Heatmap
                 </button>
               </div>
-              <div class="filters" id="coFilterGroup">
-                <button class="filters-btn" id="coFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="coFilterGroup">
+                <button class="filters-btn" id="coFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                   <span class="count" id="coFilterCount" hidden>0</span>
                 </button>
@@ -2688,8 +2696,8 @@
                   Heatmap
                 </button>
               </div>
-              <div class="filters" id="cannFilterGroup">
-                <button class="filters-btn" id="cannFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="cannFilterGroup">
+                <button class="filters-btn" id="cannFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                   <span class="count" id="cannFilterCount" hidden>0</span>
                 </button>
@@ -2784,8 +2792,8 @@
                   Heatmap
                 </button>
               </div>
-            <div class="filters" id="geoFilterGroup">
-                <button class="filters-btn" id="geoFiltersBtn" aria-haspopup="true" title="Filters">
+            <div class="filters filters-lead" id="geoFilterGroup">
+                <button class="filters-btn" id="geoFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                   <span class="count" id="geoFilterCount" hidden>0</span>
                 </button>
@@ -2896,8 +2904,8 @@
                   Heatmap
                 </button>
               </div>
-              <div class="filters" id="locFilterGroup">
-                <button class="filters-btn" id="locFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="locFilterGroup">
+                <button class="filters-btn" id="locFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                   <span class="count" id="locFilterCount" hidden>0</span>
                 </button>
@@ -3059,8 +3067,8 @@
             </div>
             <div class="grow"></div>
             <div class="toolset">
-              <div class="filters" id="budgetingFilterGroup">
-                <button class="filters-btn" id="usFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="budgetingFilterGroup">
+                <button class="filters-btn" id="usFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                   <span class="count" id="usFilterCount" hidden>0</span>
                 </button>
@@ -3145,8 +3153,8 @@
             </div>
             <div class="grow"></div>
             <div class="toolset">
-              <div class="filters" id="biddingFilterGroup">
-                <button class="filters-btn" id="bidFiltersBtn" aria-haspopup="true" title="Filters">
+              <div class="filters filters-lead" id="biddingFilterGroup">
+                <button class="filters-btn" id="bidFiltersBtn" aria-haspopup="true" title="Filters" aria-label="Filters">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                   <span class="count" id="bidFilterCount" hidden>0</span>
                 </button>
