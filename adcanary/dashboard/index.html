@@ -6090,6 +6090,13 @@ function onGlobalAccountChange(val) {
   else if (page === "locations") initLocations();
   else if (page === "adschedule") initAdSchedule();
   else if (page === "ngrams") initNgrams();
+  // Audit checks follow the account picker (menu icons and Audit page cards).
+  if (signedIn) {
+    updateBiddingNavWarning();
+    if (page !== "audit") loadAudit();
+    if (page !== "assets") loadAssets(GLOBAL_ACCOUNT);
+    syncAuditHub();
+  }
 }
 
 // ---------- Sidebar collapse ----------
@@ -7920,7 +7927,9 @@ function auditRowLevel(r) {
   if (auditUnverified(r) || (r.accountStatus || "").toUpperCase() === "SUSPENDED" || r.disapproved > 0 || r.assetDisapproved > 0 || r.kwDisapproved > 0) return 2;
   return (r.limited > 0 || r.assetLimited > 0) ? 1 : 0;
 }
-const auditLevel = () => (auditState.rows || []).reduce((m, r) => Math.max(m, auditRowLevel(r)), 0);
+// The accounts the Account picker is showing (rows can still hold others from an earlier load).
+const auditScopeRows = () => (auditState.rows || []).filter(r => GLOBAL_ACCOUNT === "ALL" || String(r.id) === String(GLOBAL_ACCOUNT));
+const auditLevel = () => auditScopeRows().reduce((m, r) => Math.max(m, auditRowLevel(r)), 0);
 async function loadAudit(force) {
   if (auditState.loaded && !force) return;
   auditState.loaded = true;
@@ -8406,15 +8415,15 @@ const AUDIT_CARDS = [
   { page: "cannibalization", icon: "kwneg", title: "Keywords & Negatives", desc: "Search terms competing across campaigns, suggested negatives and n-grams.", warn: "kwnegNavWarn",
     ready: () => GLOBAL_ACCOUNT !== "ALL" && !!cannWarnStore(cannWarnKey()), na: () => GLOBAL_ACCOUNT === "ALL" ? "Choose a single account to check" : "" },
   { page: "audit", icon: "policy", title: "Policy Issues", desc: "Disapproved or limited ads, assets and keywords, advertiser verification, and account suspensions.", warn: "auditNavWarn",
-    ready: () => !document.getElementById("auditNavWarn").hidden },
-  { page: "assets", icon: "assets", title: "Assets", desc: "Sitelinks, images, callouts and snippets against recommended counts.", warn: "assetsNavWarn", ready: () => assetsState.loadedAccount != null },
+    ready: () => { const r = auditScopeRows(); return r.length > 0 && !r.some(x => x.loading) && (GLOBAL_ACCOUNT !== "ALL" || r.length >= ACCOUNTS.length); } },
+  { page: "assets", icon: "assets", title: "Assets", desc: "Sitelinks, images, callouts and snippets against recommended counts.", warn: "assetsNavWarn", ready: () => assetsState.loadedAccount === GLOBAL_ACCOUNT && !assetsState.loading },
 ];
 // What each check looked at, for the card's expandable details: rows of [label, value, level 0/1/2].
 const AH_DETAILS = {
   audit() {
-    const rows = (auditState.rows || []).filter(r => !r.loading && !r.error);
+    const rows = auditScopeRows().filter(r => !r.loading && !r.error);
     if (!rows.length) return null;
-    const many = rows.length > 1, sus = rows.filter(r => (r.accountStatus || "").toUpperCase() === "SUSPENDED").length;
+    const many = GLOBAL_ACCOUNT === "ALL", sus = rows.filter(r => (r.accountStatus || "").toUpperCase() === "SUSPENDED").length;
     const sum = k => rows.reduce((a, r) => a + (r[k] || 0), 0);
     const part = (k, label, key, lvl) => { const ok = rows.every(r => !r.checks || r.checks[k] !== false); const n = sum(key); return [label, ok ? fmtInt(n) : "Couldn't check", ok && n ? lvl : 0]; };
     return [
@@ -8484,13 +8493,14 @@ function auditCardStatus(c) {
   if (!c.warn) return { level: "none", text: "No automatic check" };
   if (AH_BUSY.has(c.page)) return { level: "checking", text: "Checking\u2026" };
   const na = c.na && c.na(); if (na) return { level: "na", text: na };
+  if (signedIn && c.ready && !c.ready()) return { level: "checking", text: "Checking\u2026" }; // not yet run for this selection
   const el = document.getElementById(c.warn);
   if (el && !el.hidden && el.classList.contains("nav-warn")) {
     const red = el.classList.contains("red");
     return { level: red ? "red" : "amber", text: el.title || (red ? "Needs attention" : "Worth a look") };
   }
   if (!signedIn) return { level: "na", text: "Sign in to run this check" };
-  if ((el && !el.hidden && el.classList.contains("nav-ok")) || (c.ready && c.ready())) return { level: "green", text: "No issues found" };
+  if (c.ready ? c.ready() : (el && !el.hidden && el.classList.contains("nav-ok"))) return { level: "green", text: "No issues found" };
   return { level: "checking", text: "Checking\u2026" };
 }
 function renderAuditHub() {
@@ -8771,7 +8781,13 @@ function updateAssetsFilterCount() {
   markFilterGroup("assets-group-status", assetsState.filterStatus.size);
 }
 
+// Wrapper: marks the Assets check as running, so the Audit page shows "Checking…" until it finishes.
 async function loadAssets(customerId) {
+  assetsState.loading = true;
+  try { return await loadAssetsNow(customerId); }
+  finally { assetsState.loading = false; try { syncAuditHub(); } catch {} }
+}
+async function loadAssetsNow(customerId) {
   assetsState.account = customerId;
   assetsState.loadedAccount = customerId;
   document.getElementById("asLoading").hidden = false;
