@@ -264,6 +264,7 @@
   .acc-cmp-dates { position: absolute; top: calc(100% + 5px); left: 2px; font-size: 10.5px; line-height: 1.2; color: var(--muted); white-space: nowrap; pointer-events: none; }
   path.geo-excl-shape { fill: url(#geoHatch) !important; }
   /* Excluded locations: closed by default; when open, a short scrolling list */
+  .lp-used { color: var(--muted); font-size: 13px; cursor: default; border-bottom: 1px dotted var(--faint); }
   .geo-excl-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 4px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); text-align: left; cursor: pointer; }
   .geo-excl-head:hover { color: var(--ink); }
   .geo-excl-head svg { width: 15px; height: 15px; flex: none; transition: transform .15s; }
@@ -9118,16 +9119,28 @@ function renderLandingPagesTable() {
       if (lpState.account === "ALL") cols.push({ key: "account", label: "Account", align: "txt", width: 170, always: true, sort: r => r.accountName || "", cell: r => logoHtml(r.accountId, r.accountName) + escapeHtml(r.accountName || "") });
       if (level === "campaign" || level === "adgroup") cols.push({ key: "name", label: "Campaign", align: "txt", width: 200, group: "Columns", cls: "name", locked: true, cell: r => escapeHtml(r.name) });
       if (level === "adgroup") cols.push({ key: "adGroup", label: "Ad Group", align: "txt", width: 180, group: "Columns", locked: true, cell: r => escapeHtml(r.adGroup || "—") });
-      if (level === "url") cols.push(
-        { key: "name", label: "Campaign", align: "txt", width: 200, group: "Columns", cls: "name", locked: true, cell: r => escapeHtml(r.name) },
-        { key: "adGroup", label: "Ad Group", align: "txt", width: 180, group: "Columns", locked: true, cell: r => escapeHtml(r.adGroup || "—") }
-      );
+      const srcTag = src => '<span class="src-tag src-' + (src || "").toLowerCase().replace(/[^a-z]/g, "") + '">' + escapeHtml(src || "") + "</span>";
       cols.push(
-        { key: "source", label: "Source", align: "txt", width: 110, group: "Columns", locked: true, cell: r => '<span class="src-tag src-' + (r.source || "").toLowerCase().replace(/[^a-z]/g, "") + '">' + escapeHtml(r.source || "") + "</span>" },
+        { key: "source", label: "Source", align: "txt", width: 110, group: "Columns", locked: true, sort: r => (r.sources || [r.source]).join(","),
+          cell: r => (r.sources || [r.source]).map(srcTag).join(" ") },
         { key: "finalUrl", label: "Final URL / Landing Page", align: "txt", width: 360, group: "Columns", locked: true, cell: r => { const safe = escapeHtml(r.finalUrl || ""); return level === "url" ? '<a href="' + safe + '" target="_blank" rel="noopener noreferrer" class="lp-link" title="' + safe + '">' + safe + "</a>" : escapeHtml(r.finalUrl || "—"); } },
         { key: "clicks", label: "Clicks", align: "num", width: 90, group: "Columns", cls: "tabnum", cell: r => fmtInt(r.clicks || 0) },
         { key: "convRate", label: "Conv. Rate", align: "num", width: 110, group: "Columns", cls: "tabnum", cell: r => fmtPct(r.convRate || 0) }
       );
+      if (level === "url") {
+        // Where each page is used; hover for the campaign and ad group names.
+        const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+        cols.splice(cols.findIndex(c => c.key === "finalUrl") + 1, 0, { key: "usedIn", label: "Used In", align: "txt", width: 230, group: "Columns", locked: true, always: true,
+          sort: r => r.usedCampaigns.size * 1e6 + r.usedAdGroups.size,
+          cell: r => {
+            const byCamp = new Map();
+            r.usedPairs.forEach(([c, g]) => { if (!byCamp.has(c)) byCamp.set(c, new Set()); if (g) byCamp.get(c).add(g); });
+            const tip = [...byCamp].sort((a, b) => a[0].localeCompare(b[0])).map(([c, gs]) => c + (gs.size ? "\n   " + [...gs].sort().join("\n   ") : "")).join("\n");
+            const text = r.usedCampaigns.size === 1 && r.usedAdGroups.size <= 1 ? escapeHtml(r.usedPairs[0][0] + (r.usedPairs[0][1] ? " › " + r.usedPairs[0][1] : ""))
+              : (r.usedAdGroups.size ? plural(r.usedAdGroups.size, "ad group") + " across " : "") + plural(r.usedCampaigns.size, "campaign");
+            return '<span class="lp-used" title="' + escapeHtml(tip) + '">' + text + "</span>";
+          } });
+      }
       return cols;
     },
     colOrderKey: "landingpages",
@@ -9149,8 +9162,22 @@ function renderLandingPagesTable() {
       });
       // Aggregate based on view level
       if (level === "url") {
-        // Keep all detail — one row per campaign + ad group + source + URL (no aggregation)
-        rows = rows.map(r => ({ ...r }));
+        // One row per landing page (per account when All Accounts): totals across every campaign, ad group and source using it.
+        const agg = new Map();
+        rows.forEach(r => {
+          const key = (inAll ? (r.accountName || "") + "|" : "") + (r.finalUrl || "");
+          let row = agg.get(key);
+          if (!row) { row = { accountName: r.accountName, accountId: r.accountId, name: "", adGroup: "", finalUrl: r.finalUrl, sources: [], clicks: 0, conversions: 0,
+            usedCampaigns: new Set(), usedAdGroups: new Set(), usedPairs: [] }; agg.set(key, row); }
+          row.clicks += r.clicks || 0;
+          row.conversions += r.conversions || 0;
+          if (r.source && !row.sources.includes(r.source)) row.sources.push(r.source);
+          if (r.name) row.usedCampaigns.add(r.name);
+          if (r.adGroup) row.usedAdGroups.add(r.name + "\u0000" + r.adGroup);
+          row.usedPairs.push([r.name || "", r.adGroup || ""]);
+        });
+        rows = [...agg.values()];
+        rows.forEach(r => { r.sources.sort(); r.source = r.sources.join(", "); });
       } else if (level === "adgroup") {
         // Collapse to ad group level — unique per account+campaign+adgroup+source
         const agg = new Map();
