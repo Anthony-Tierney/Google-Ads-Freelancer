@@ -1,10 +1,14 @@
-// GET /api/reporting?customerId=ALL|<id>&dateRange=<gaql date clause>&campaign=<name>
-// Returns scorecard totals AND a per-day time series for the Reporting chart:
+// GET /api/reporting?customerId=ALL|<id>&dateRange=<gaql date clause>&campaign=<name>&campaigns=<JSON array of names>
+// Returns scorecard totals AND a per-day time series for the Overview cards and graph:
 //   { clicks, impressions, cost, conversions, searchImpShare, searchClickShare, accounts,
-//     series: [{ date, clicks, impressions, cost, conversions, impShareW, clickShareW, shareWeight }], _errors? }
-// The client buckets `series` by Day/Week/Month/Quarter and derives ratio metrics.
-//   • No campaign  → account-level (FROM customer), core + share queried separately.
-//   • With campaign → campaign-level (FROM campaign), impression share valid in one query.
+//     series: [{ date, clicks, impressions, cost, conversions, convValue, allConv, allConvValue, viewThrough,
+//                impShareW, clickShareW, shareWeight, topShareW, absTopShareW, budgetLostW, rankLostW }], _errors? }
+// The client buckets `series` by Day/Week/Month/Quarter and derives ratio metrics. Share metrics are
+// sent impression-weighted (…W, divided by shareWeight on the client).
+//   • No campaign    → account-level (FROM customer).
+//   • campaign / campaigns → campaign-level (FROM campaign), limited to those campaign names.
+// Each metric group is its own query, so one group failing (e.g. share metrics where they don't
+// apply) never loses the others.
 
 import { getRefreshToken, getAccessToken, adsRequest, json } from "../../shared/google.js";
 
@@ -34,6 +38,9 @@ export async function onRequestGet(context) {
   const drFixed = drParam.replace(/'(\d{4})(\d{2})(\d{2})'/g, "'$1-$2-$3'");
   const dateClause = /segments\.date/i.test(drFixed) ? drFixed : "segments.date DURING " + drFixed;
   const campaign = url.searchParams.get("campaign") || "";
+  let campaignList = [];
+  try { const c = JSON.parse(url.searchParams.get("campaigns") || "[]"); if (Array.isArray(c)) campaignList = c.map(String).filter(Boolean).slice(0, 200); } catch {}
+  if (campaign) campaignList = [campaign];
 
   const accessToken = await getAccessToken(env, refreshToken);
 
@@ -45,61 +52,53 @@ export async function onRequestGet(context) {
     ids = [customerId.replace(/-/g, "")];
   }
 
-  let clicks = 0, impressions = 0, cost = 0, conversions = 0;
-  let impShareW = 0, clickShareW = 0, shareWeight = 0, accounts = 0;
+  const SHARE = [["impShareW", "searchImpressionShare"], ["clickShareW", "searchClickShare"], ["topShareW", "searchTopImpressionShare"],
+    ["absTopShareW", "searchAbsoluteTopImpressionShare"], ["budgetLostW", "searchBudgetLostImpressionShare"], ["rankLostW", "searchRankLostImpressionShare"]];
+  const KEYS = ["clicks", "impressions", "cost", "conversions", "convValue", "allConv", "allConvValue", "viewThrough", "shareWeight", ...SHARE.map((x) => x[0])];
+  const zero = () => Object.fromEntries(KEYS.map((k) => [k, 0]));
+  const totals = zero();
+  let accounts = 0;
   const errors = [];
   const byDate = {};
-  const bucket = (d) => byDate[d] || (byDate[d] = { clicks: 0, impressions: 0, cost: 0, conversions: 0, impShareW: 0, clickShareW: 0, shareWeight: 0 });
-
+  const add = (d, k, v) => { totals[k] += v; if (d) (byDate[d] || (byDate[d] = zero()))[k] += v; };
   const addCore = (d, m) => {
-    const cl = Number(m.clicks) || 0, im = Number(m.impressions) || 0, co = (Number(m.costMicros) || 0) / 1e6, cv = Number(m.conversions) || 0;
-    clicks += cl; impressions += im; cost += co; conversions += cv;
-    if (d) { const b = bucket(d); b.clicks += cl; b.impressions += im; b.cost += co; b.conversions += cv; }
+    add(d, "clicks", Number(m.clicks) || 0); add(d, "impressions", Number(m.impressions) || 0);
+    add(d, "cost", (Number(m.costMicros) || 0) / 1e6); add(d, "conversions", Number(m.conversions) || 0);
+    add(d, "convValue", Number(m.conversionsValue) || 0); add(d, "allConv", Number(m.allConversions) || 0);
+    add(d, "allConvValue", Number(m.allConversionsValue) || 0); add(d, "viewThrough", Number(m.viewThroughConversions) || 0);
   };
+  // Shares: weighted by impressions. shareWeight counts impressions that had a share figure.
   const addShare = (d, m) => {
     const im = Number(m.impressions) || 0;
-    if (m.searchImpressionShare != null && im > 0) { const w = Number(m.searchImpressionShare) * im; impShareW += w; shareWeight += im; if (d) { const b = bucket(d); b.impShareW += w; b.shareWeight += im; } }
-    if (m.searchClickShare != null && im > 0) { const w = Number(m.searchClickShare) * im; clickShareW += w; if (d) bucket(d).clickShareW += w; }
+    if (!(im > 0)) return;
+    if (m.searchImpressionShare != null) add(d, "shareWeight", im);
+    SHARE.forEach(([k, f]) => { if (m[f] != null) add(d, k, Number(m[f]) * im); });
   };
 
-  if (campaign) {
-    // Campaign-level. Split core from share: impression-share fields are Search-only and can
-    // drop rows (or error) where they don't apply — e.g. non-Search campaigns, or a date range
-    // spanning dates before the campaign had impression-share data. Core must survive that.
-    const safe = escGaql(campaign);
-    const coreQuery = `SELECT segments.date, metrics.clicks, metrics.impressions, metrics.cost_micros, metrics.conversions FROM campaign WHERE campaign.name = '${safe}' AND ${dateClause}`;
-    const shareQuery = `SELECT segments.date, metrics.impressions, metrics.search_impression_share, metrics.search_click_share FROM campaign WHERE campaign.name = '${safe}' AND ${dateClause}`;
-    const results = await mapLimit(ids, 5, async (id) => {
-      const out = { core: [], share: [] };
-      try { const r = await adsRequest(env, accessToken, `customers/${id}/googleAds:search`, { query: coreQuery }); out.core = r.results || []; }
-      catch (e) { errors.push("campaign core: " + String(e && e.message ? e.message : e).slice(0, 160)); }
-      try { const r = await adsRequest(env, accessToken, `customers/${id}/googleAds:search`, { query: shareQuery }); out.share = r.results || []; }
-      catch (e) { errors.push("campaign share: " + String(e && e.message ? e.message : e).slice(0, 160)); }
-      return out;
-    });
-    for (const { core, share } of results) {
-      if (core.length) accounts++;
-      for (const row of core) { if (row.metrics) addCore(row.segments?.date, row.metrics); }
-      for (const row of share) { if (row.metrics) addShare(row.segments?.date, row.metrics); }
+  const from = campaignList.length ? "campaign" : "customer";
+  const where = (campaignList.length ? "campaign.name IN (" + campaignList.map((n) => "'" + escGaql(n) + "'").join(", ") + ") AND " : "") + dateClause;
+  const Q = {
+    core: `SELECT segments.date, metrics.clicks, metrics.impressions, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.all_conversions, metrics.all_conversions_value, metrics.view_through_conversions FROM ${from} WHERE ${where}`,
+    share: `SELECT segments.date, metrics.impressions, metrics.search_impression_share, metrics.search_click_share FROM ${from} WHERE ${where}`,
+    share2: `SELECT segments.date, metrics.impressions, metrics.search_top_impression_share, metrics.search_absolute_top_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share FROM ${from} WHERE ${where}`,
+  };
+  const results = await mapLimit(ids, 5, async (id) => {
+    const out = {};
+    for (const [name, q] of Object.entries(Q)) {
+      try { const r = await adsRequest(env, accessToken, `customers/${id}/googleAds:search`, { query: q }); out[name] = r.results || []; }
+      catch (e) { out[name] = []; if (name !== "share2") errors.push(name + ": " + String(e && e.message ? e.message : e).slice(0, 160)); }
     }
-  } else {
-    // Account-level — FROM customer, core + share split so core survives share failure.
-    const coreQuery = `SELECT segments.date, metrics.clicks, metrics.impressions, metrics.cost_micros, metrics.conversions FROM customer WHERE ${dateClause}`;
-    const shareQuery = `SELECT segments.date, metrics.impressions, metrics.search_impression_share, metrics.search_click_share FROM customer WHERE ${dateClause}`;
-    const results = await mapLimit(ids, 5, async (id) => {
-      const out = { core: [], share: [] };
-      try { const r = await adsRequest(env, accessToken, `customers/${id}/googleAds:search`, { query: coreQuery }); out.core = r.results || []; }
-      catch (e) { errors.push("core: " + String(e && e.message ? e.message : e).slice(0, 160)); }
-      try { const r = await adsRequest(env, accessToken, `customers/${id}/googleAds:search`, { query: shareQuery }); out.share = r.results || []; }
-      catch (e) { errors.push("share: " + String(e && e.message ? e.message : e).slice(0, 160)); }
-      return out;
-    });
-    for (const { core, share } of results) {
-      if (core.length) accounts++;
-      for (const row of core) { if (row.metrics) addCore(row.segments?.date, row.metrics); }
-      for (const row of share) { if (row.metrics) addShare(row.segments?.date, row.metrics); }
-    }
+    return out;
+  });
+  for (const r of results) {
+    if (r.core.length) accounts++;
+    r.core.forEach((row) => row.metrics && addCore(row.segments?.date, row.metrics));
+    // share and share2 rows both carry impressions: only count the weight once (from share)
+    r.share.forEach((row) => row.metrics && addShare(row.segments?.date, row.metrics));
+    r.share2.forEach((row) => { if (!row.metrics) return; const im = Number(row.metrics.impressions) || 0; if (im > 0) SHARE.slice(2).forEach(([k, f]) => { if (row.metrics[f] != null) add(row.segments?.date, k, Number(row.metrics[f]) * im); }); });
   }
+  const { clicks, impressions, cost, conversions } = totals;
+  const impShareW = totals.impShareW, clickShareW = totals.clickShareW, shareWeight = totals.shareWeight;
 
   const series = Object.keys(byDate).sort().map((date) => Object.assign({ date }, byDate[date]));
 
